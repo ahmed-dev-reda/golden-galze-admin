@@ -1,8 +1,10 @@
-import { createClient } from "@/lib/supabase/client";
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-export async function uploadDonutImage(file: File) {
-  const supabase = createClient();
-
+export async function uploadDonutImage(
+  file: File,
+  supabase: SupabaseClient,
+) {
   const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
   if (!allowedTypes.includes(file.type)) {

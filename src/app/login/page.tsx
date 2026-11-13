@@ -1,13 +1,9 @@
-"use client";
+import { LockKeyhole } from "lucide-react";
+import { Suspense } from "react";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-
-import { Button } from "@/components/ui/button";
+import LoginSubmitButton from "@/components/login-submit-button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-
+import { login } from "./actions";
 import {
   Card,
   CardContent,
@@ -16,43 +12,33 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-import { Loader2, LockKeyhole } from "lucide-react";
-
-export default function LoginPage() {
-  const router = useRouter();
-
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-
-    setLoading(true);
-    setError("");
-
-    try {
-      const supabase = createClient();
-
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (error) {
-        setError("البريد الإلكتروني أو كلمة المرور غير صحيحة");
-        return;
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string | string[] }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <main
+          className="flex min-h-screen items-center justify-center bg-muted/40 p-4"
+          dir="rtl"
+        >
+          <p className="text-sm text-muted-foreground">جارٍ تحميل الصفحة...</p>
+        </main>
       }
+    >
+      <LoginPageContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
 
-      router.replace("/dashboard");
-      router.refresh();
-    } catch {
-      setError("حدث خطأ أثناء تسجيل الدخول، حاول مرة أخرى");
-    } finally {
-      setLoading(false);
-    }
-  }
+async function LoginPageContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string | string[] }>;
+}) {
+  const { error } = await searchParams;
 
   return (
     <main
@@ -71,45 +57,44 @@ export default function LoginPage() {
         </CardHeader>
 
         <CardContent>
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form action={login} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">البريد الإلكتروني</Label>
+              <label htmlFor="email" className="text-sm font-medium">
+                البريد الإلكتروني
+              </label>
               <Input
                 id="email"
+                name="email"
                 type="email"
                 placeholder="admin@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
                 autoComplete="username"
                 required
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password">كلمة المرور</Label>
+              <label htmlFor="password" className="text-sm font-medium">
+                كلمة المرور
+              </label>
               <Input
                 id="password"
+                name="password"
                 type="password"
                 placeholder="أدخل كلمة المرور"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
                 required
               />
             </div>
 
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error === "unauthorized"
+                  ? "هذا الحساب غير مصرح له بالدخول."
+                  : "البريد الإلكتروني أو كلمة المرور غير صحيحة."}
+              </p>
+            )}
 
-            <Button className="w-full" type="submit" disabled={loading}>
-              {loading ? (
-                <>
-                  <Loader2 className="ml-2 size-4 animate-spin" />
-                  جاري تسجيل الدخول...
-                </>
-              ) : (
-                "تسجيل الدخول"
-              )}
-            </Button>
+            <LoginSubmitButton />
           </form>
         </CardContent>
       </Card>

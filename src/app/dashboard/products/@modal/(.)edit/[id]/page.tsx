@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import EditDonutForm from "@/components/forms/edit-modal-donut";
-import { createClient } from "@/lib/supabase/server";
+import EditDonutForm from "@/components/forms/edit-donut-form";
+import { getAdminProduct } from "@/lib/data/products";
 
 export default async function EditDonutModalPage({
   params,
@@ -8,16 +8,8 @@ export default async function EditDonutModalPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-
-  const supabase = await createClient();
-
-  const { data: donut, error } = await supabase
-    .from("donuts")
-    .select("*")
-    .eq("id", id)
-    .single();
-
-  if (error || !donut) notFound();
+  const donut = await getAdminProduct(id);
+  if (!donut) notFound();
 
   return <EditDonutForm donut={donut} mode="modal" />;
 }

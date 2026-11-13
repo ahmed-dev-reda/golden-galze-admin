@@ -16,8 +16,8 @@ import {
   DropdownMenu,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { createClient } from "@/lib/supabase/server";
 import { connection } from "next/server";
+import { getAdminProducts } from "@/lib/data/products";
 import ProductTableActions from "./product-table-actions";
 
 export type Donut = {
@@ -33,9 +33,7 @@ export type Donut = {
 
 export default async function ProductsTable() {
   await connection();
-  const supabase = await createClient();
-  const { data } = await supabase.from("donuts").select();
-  const donuts: Donut[] = data || [];
+  const donuts = (await getAdminProducts()) as Donut[];
   const formatPrice = (price: number) =>
     new Intl.NumberFormat("ar-EG", {
       style: "currency",

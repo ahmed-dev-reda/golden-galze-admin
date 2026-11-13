@@ -3,8 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import { uploadDonutImage } from "@/lib/supabase/upload-image";
+import { createDonut } from "@/app/dashboard/products/actions";
 
 import {
   Dialog,
@@ -17,16 +16,13 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Plus } from "lucide-react";
 
 const initialForm = {
   name: "",
-  description: "",
   price: "",
-  quantity: "",
   image: null as File | null,
   is_available: true,
 };
@@ -69,7 +65,6 @@ export default function AddDonutDialog() {
     setError("");
 
     const price = Number(form.price);
-    const quantity = Number(form.quantity);
 
     if (!form.name.trim()) {
       setError("من فضلك أدخل اسم الدونات");
@@ -81,40 +76,29 @@ export default function AddDonutDialog() {
       return;
     }
 
-    if (!form.quantity || !Number.isInteger(quantity) || quantity < 0) {
-      setError("من فضلك أدخل كمية صحيحة");
-      return;
-    }
-
     setLoading(true);
 
     try {
-      const supabase = createClient();
+      const formData = new FormData();
+      formData.set("name", form.name.trim());
+      formData.set("price", String(price));
 
-      let imageUrl: string | null = null;
-
+      formData.set("is_available", String(form.is_available));
       if (form.image) {
-        imageUrl = await uploadDonutImage(form.image);
+        formData.set("image", form.image);
       }
 
-      const { error: insertError } = await supabase.from("donuts").insert({
-        name: form.name.trim(),
-        description: form.description.trim() || null,
-        price,
-        quantity,
-        image_url: imageUrl,
-        is_available: form.is_available,
-      });
-
-      if (insertError) throw insertError;
+      const result = await createDonut(formData);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
 
       resetForm();
       setOpen(false);
       router.refresh();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "حدث خطأ أثناء إضافة الدونات",
-      );
+    } catch {
+      setError("حدث خطأ أثناء إضافة الدونات");
     } finally {
       setLoading(false);
     }
@@ -135,7 +119,7 @@ export default function AddDonutDialog() {
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-[500px]" dir="rtl">
+      <DialogContent className="sm:max-w-[350px]" dir="rtl">
         <DialogHeader>
           <DialogTitle>إضافة دونات جديدة</DialogTitle>
           <DialogDescription>
@@ -155,18 +139,7 @@ export default function AddDonutDialog() {
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="donut-description">الوصف</Label>
-            <Textarea
-              id="donut-description"
-              value={form.description}
-              onChange={(e) => updateForm("description", e.target.value)}
-              placeholder="اكتب وصف الدونات..."
-              rows={3}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
+          <div>
             <div className="space-y-2">
               <Label htmlFor="donut-price">السعر (جنيه)</Label>
               <Input
@@ -177,20 +150,6 @@ export default function AddDonutDialog() {
                 value={form.price}
                 onChange={(e) => updateForm("price", e.target.value)}
                 placeholder="50"
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="donut-quantity">الكمية</Label>
-              <Input
-                id="donut-quantity"
-                type="number"
-                min="0"
-                step="1"
-                value={form.quantity}
-                onChange={(e) => updateForm("quantity", e.target.value)}
-                placeholder="100"
                 required
               />
             </div>
@@ -215,7 +174,7 @@ export default function AddDonutDialog() {
             </p>
 
             {preview && (
-              <div className="relative mt-3 w-full">
+              <div className="relative mt-3 w-full ">
                 <img
                   src={preview}
                   alt="معاينة صورة الدونات"

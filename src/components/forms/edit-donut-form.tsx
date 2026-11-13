@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, X } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/client";
-import { uploadDonutImage } from "@/lib/supabase/upload-image";
+import { updateDonut } from "@/app/dashboard/products/actions";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import Link from "next/link";
 
 type Donut = {
   id: string;
@@ -57,6 +57,7 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
 
   useEffect(() => {
     if (!form.image) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setPreview(null);
       return;
     }
@@ -124,27 +125,23 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
     setLoading(true);
 
     try {
-      const supabase = createClient();
-
-      let imageUrl = form.image_url;
-
+      const formData = new FormData();
+      formData.set("id", donut.id);
+      formData.set("name", form.name.trim());
+      formData.set("description", form.description.trim());
+      formData.set("price", String(price));
+      formData.set("quantity", String(quantity));
+      formData.set("is_available", String(form.is_available));
+      formData.set("remove_image", String(form.image_url === null));
       if (form.image) {
-        imageUrl = await uploadDonutImage(form.image);
+        formData.set("image", form.image);
       }
 
-      const { error: updateError } = await supabase
-        .from("donuts")
-        .update({
-          name: form.name.trim(),
-          description: form.description.trim() || null,
-          price,
-          quantity,
-          image_url: imageUrl,
-          is_available: form.is_available,
-        })
-        .eq("id", donut.id);
-
-      if (updateError) throw updateError;
+      const result = await updateDonut(formData);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
 
       router.refresh();
 
@@ -153,10 +150,8 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
       } else {
         router.push("/dashboard/products");
       }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "حدث خطأ أثناء تعديل الدونات",
-      );
+    } catch {
+      setError("حدث خطأ أثناء تعديل الدونات");
     } finally {
       setLoading(false);
     }
@@ -215,11 +210,11 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
         <Label>صورة الدونات</Label>
 
         {imagePreview && (
-          <div className="relative w-fit">
+          <div className="relative w-full">
             <img
               src={imagePreview}
               alt={form.name}
-              className="h-32 w-32 rounded-lg object-cover"
+              className="w-full rounded-lg object-cover"
             />
 
             <Button
@@ -264,7 +259,12 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
     return (
       <div className="mx-auto w-full max-w-2xl space-y-6">
         <div>
-          <h1 className="text-xl font-bold">تعديل الدونات</h1>
+          <h1 className="text-xl flex items-center gap-4 font-bold transform translate-x-10">
+            <Link href={"/dashboard/products"}>
+              <ArrowRight />
+            </Link>
+            تعديل الدونات
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             قم بتعديل بيانات المنتج ثم احفظ التغييرات
           </p>
