@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { DollarSign, Users, VanIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { connection } from "next/server";
 
 export default function Dashboard() {
   return (
@@ -18,18 +19,24 @@ export default function Dashboard() {
 }
 
 async function AdminDashboard() {
+  await connection();
   await requireAdmin();
 
   const supabase = await createClient();
-  const [orders, customers] = await Promise.all([
-    supabase.from("order_items").select("price"),
-    supabase.from("customers").select("*", { count: "exact", head: true }),
+  const [orderItems, orders, customers] = await Promise.all([
+    supabase.from("order_items").select("unit_price, quantity"),
+    supabase.from("orders").select("id", { count: "exact", head: true }),
+    supabase.from("customers").select("id", { count: "exact", head: true }),
   ]);
 
+  if (orderItems.error) throw orderItems.error;
   if (orders.error) throw orders.error;
   if (customers.error) throw customers.error;
 
-  const totalSales = orders.data.reduce((acc, order) => acc + order.price, 0);
+  const totalSales = orderItems.data.reduce(
+    (total, item) => total + Number(item.unit_price) * Number(item.quantity),
+    0,
+  );
   const stats = [
     {
       id: 1,
@@ -41,7 +48,7 @@ async function AdminDashboard() {
       id: 2,
       title: "الطلبات",
       icon: VanIcon,
-      value: orders.data.length,
+      value: orders.count ?? 0,
     },
 
     {
