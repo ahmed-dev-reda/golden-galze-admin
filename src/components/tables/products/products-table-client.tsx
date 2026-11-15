@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import ProductTableActions from "./product-table-actions";
 import AddDonutDialog from "@/components/forms/add-donut-dialog";
+import EditDonutForm from "@/components/forms/edit-donut-form";
 import { deleteDonut } from "@/app/dashboard/products/actions";
 import type { Donut } from "./products-table";
 
@@ -30,12 +31,20 @@ export default function ProductsTableClient({
   initialDonuts: Donut[];
 }) {
   const [donuts, setDonuts] = useState(initialDonuts);
+  const [editingDonut, setEditingDonut] = useState<Donut | null>(null);
 
   function addProduct(product: Donut) {
     setDonuts((current) => [
       product,
       ...current.filter((donut) => donut.id !== product.id),
     ]);
+  }
+
+  function updateProduct(product: Donut) {
+    setDonuts((current) =>
+      current.map((donut) => (donut.id === product.id ? product : donut)),
+    );
+    setEditingDonut(null);
   }
 
   async function deleteProduct(productId: string) {
@@ -76,7 +85,7 @@ export default function ProductsTableClient({
 
   return (
     <>
-      <div className="rounded-xl border">
+      <div className="rounded-xl border overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
@@ -106,12 +115,7 @@ export default function ProductsTableClient({
                         <div className="size-12 rounded-lg bg-muted" />
                       )}
 
-                      <div className="space-y-1">
-                        <p className="font-medium">{donut.name}</p>
-                        <p className="max-w-[200px] truncate text-xs text-muted-foreground">
-                          {donut.description || "بدون وصف"}
-                        </p>
-                      </div>
+                      <p className="font-medium">{donut.name}</p>
                     </div>
                   </TableCell>
 
@@ -141,6 +145,7 @@ export default function ProductsTableClient({
                       <ProductTableActions
                         productId={donut.id}
                         onDeleteProduct={deleteProduct}
+                        onEditProduct={() => setEditingDonut(donut)}
                       />
                     </DropdownMenu>
                   </TableCell>
@@ -160,12 +165,23 @@ export default function ProductsTableClient({
 
           <TableFooter>
             <TableRow>
-              <TableCell colSpan={5}>إجمالي المنتجات: {donuts.length}</TableCell>
+              <TableCell colSpan={5}>
+                إجمالي المنتجات: {donuts.length}
+              </TableCell>
             </TableRow>
           </TableFooter>
         </Table>
       </div>
       <AddDonutDialog onCreated={addProduct} />
+      {editingDonut && (
+        <EditDonutForm
+          key={editingDonut.id}
+          donut={editingDonut}
+          mode="modal"
+          onClose={() => setEditingDonut(null)}
+          onUpdated={updateProduct}
+        />
+      )}
     </>
   );
 }

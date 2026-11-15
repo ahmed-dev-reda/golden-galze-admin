@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { DropdownMenuContent, DropdownMenuItem } from "../../ui/dropdown-menu";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,9 +17,11 @@ import {
 export default function ProductTableActions({
   productId,
   onDeleteProduct,
+  onEditProduct,
 }: {
   productId: string;
   onDeleteProduct: (productId: string) => Promise<{ error?: string }>;
+  onEditProduct: () => void;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -54,14 +55,12 @@ export default function ProductTableActions({
   return (
     <>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem asChild>
-          <Link
-            href={`/dashboard/products/edit/${productId}`}
-            className="flex items-center cursor-pointer"
-          >
-            <Pencil className="ml-2 size-4" />
-            تعديل
-          </Link>
+        <DropdownMenuItem
+          onSelect={onEditProduct}
+          className="cursor-pointer"
+        >
+          <Pencil className="ml-2 size-4" />
+          تعديل
         </DropdownMenuItem>
 
         <DropdownMenuItem

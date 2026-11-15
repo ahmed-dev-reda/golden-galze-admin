@@ -10,6 +10,9 @@ type ProductActionResult = { error?: string };
 type CreateProductActionResult =
   | { error: string }
   | { product: Donut };
+type UpdateProductActionResult =
+  | { error: string }
+  | { product: Donut };
 
 const invalidProductMessage = "يرجى التحقق من بيانات المنتج.";
 const saveProductErrorMessage = "تعذر حفظ المنتج، يرجى المحاولة مرة أخرى.";
@@ -112,7 +115,7 @@ export async function createDonut(
 
 export async function updateDonut(
   formData: FormData,
-): Promise<ProductActionResult> {
+): Promise<UpdateProductActionResult> {
   await requireAdmin();
 
   const id = getString(formData, "id");
@@ -131,6 +134,7 @@ export async function updateDonut(
   }
 
   const supabase = await createClient();
+  let updatedProduct: Donut;
 
   try {
     const { data: existingProduct, error: lookupError } = await supabase
@@ -152,23 +156,24 @@ export async function updateDonut(
       removeImageValue === "true" ? null : existingProduct.image_url;
     if (image) imageUrl = await uploadDonutImage(image, supabase);
 
-    const { data: updatedProduct, error } = await supabase
+    const { data, error } = await supabase
       .from("donuts")
       .update({
         ...product,
         image_url: imageUrl,
       })
       .eq("id", id)
-      .select("id")
+      .select("*")
       .maybeSingle();
 
     if (error) {
       console.error("Unable to update donut.", error);
       return { error: saveProductErrorMessage };
     }
-    if (!updatedProduct) {
+    if (!data) {
       return { error: "المنتج المطلوب غير موجود أو غير متاح للتعديل." };
     }
+    updatedProduct = data;
   } catch (error) {
     console.error("Unable to update donut.", error);
     return { error: saveProductErrorMessage };
@@ -176,7 +181,7 @@ export async function updateDonut(
 
   updateTag("products");
   revalidatePath("/dashboard/products");
-  return {};
+  return { product: updatedProduct };
 }
 
 export async function deleteDonut(

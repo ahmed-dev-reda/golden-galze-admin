@@ -20,21 +20,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import Link from "next/link";
-
-type Donut = {
-  id: string;
-  name: string;
-  price: number;
-  image_url: string | null;
-  is_available: boolean;
-};
+import type { Donut } from "@/components/tables/products/products-table";
 
 type Props = {
   donut: Donut;
   mode?: "modal" | "page";
+  onClose?: () => void;
+  onUpdated?: (product: Donut) => void;
 };
 
-export default function EditDonutForm({ donut, mode = "page" }: Props) {
+export default function EditDonutForm({
+  donut,
+  mode = "page",
+  onClose,
+  onUpdated,
+}: Props) {
   const router = useRouter();
 
   const [open, setOpen] = useState(mode === "modal");
@@ -93,7 +93,7 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
     resetForm();
 
     if (mode === "modal") {
-      router.back();
+      onClose?.();
     }
   }
 
@@ -102,7 +102,6 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
     setError("");
 
     const price = Number(form.price);
-
 
     if (!form.name.trim()) {
       setError("من فضلك أدخل اسم الدونات");
@@ -113,7 +112,6 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
       setError("السعر يجب أن يكون رقمًا صحيحًا أكبر من صفر");
       return;
     }
-
 
     setLoading(true);
 
@@ -129,15 +127,14 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
       }
 
       const result = await updateDonut(formData);
-      if (result.error) {
+      if ("error" in result) {
         setError(result.error);
         return;
       }
 
-      router.refresh();
-
       if (mode === "modal") {
-        router.back();
+        onUpdated?.(result.product);
+        onClose?.();
       } else {
         router.push("/dashboard/products");
       }
@@ -253,12 +250,19 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (!value) handleClose();
+        if (!value && !loading) handleClose();
       }}
     >
       <DialogContent
         dir="rtl"
         className="max-h-[90vh] overflow-y-auto sm:max-w-[500px]"
+        showCloseButton={!loading}
+        onEscapeKeyDown={(event) => {
+          if (loading) event.preventDefault();
+        }}
+        onInteractOutside={(event) => {
+          if (loading) event.preventDefault();
+        }}
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader>
