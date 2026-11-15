@@ -4,8 +4,12 @@ import { revalidatePath, updateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
 import { uploadDonutImage } from "@/lib/supabase/upload-image";
+import type { Donut } from "@/components/tables/products/products-table";
 
 type ProductActionResult = { error?: string };
+type CreateProductActionResult =
+  | { error: string }
+  | { product: Donut };
 
 const invalidProductMessage = "يرجى التحقق من بيانات المنتج.";
 const saveProductErrorMessage = "تعذر حفظ المنتج، يرجى المحاولة مرة أخرى.";
@@ -17,23 +21,16 @@ function getString(formData: FormData, key: string) {
 
 function getProductValues(formData: FormData) {
   const name = getString(formData, "name")?.trim();
-  const description = getString(formData, "description")?.trim() ?? "";
   const priceValue = getString(formData, "price");
-  const quantityValue = getString(formData, "quantity");
   const availabilityValue = getString(formData, "is_available");
   const price = Number(priceValue);
-  const quantity = Number(quantityValue);
 
   if (
     !name ||
     name.length > 100 ||
-    description.length > 2000 ||
     !priceValue ||
     !Number.isSafeInteger(price) ||
     price <= 0 ||
-    quantityValue === null ||
-    !Number.isSafeInteger(quantity) ||
-    quantity < 0 ||
     (availabilityValue !== "true" && availabilityValue !== "false")
   ) {
     return null;
@@ -41,9 +38,9 @@ function getProductValues(formData: FormData) {
 
   return {
     name,
-    description: description || null,
+
     price,
-    quantity,
+
     is_available: availabilityValue === "true",
   };
 }
@@ -69,7 +66,7 @@ function isValidImage(file: File | null | undefined) {
 
 export async function createDonut(
   formData: FormData,
-): Promise<ProductActionResult> {
+): Promise<CreateProductActionResult> {
   await requireAdmin();
 
   const product = getProductValues(formData);
@@ -80,19 +77,29 @@ export async function createDonut(
 
   const supabase = await createClient();
   let imageUrl: string | null = null;
+  let createdProduct: Donut;
 
   try {
     if (image) imageUrl = await uploadDonutImage(image, supabase);
 
-    const { error } = await supabase.from("donuts").insert({
-      ...product,
-      image_url: imageUrl,
-    });
+    const { data, error } = await supabase
+      .from("donuts")
+      .insert({
+        ...product,
+        image_url: imageUrl,
+      })
+      .select("*")
+      .single();
 
     if (error) {
       console.error("Unable to create donut.", error);
       return { error: saveProductErrorMessage };
     }
+    if (!data) {
+      console.error("Unable to create donut: no product was returned.");
+      return { error: saveProductErrorMessage };
+    }
+    createdProduct = data;
   } catch (error) {
     console.error("Unable to create donut.", error);
     return { error: saveProductErrorMessage };
@@ -100,7 +107,7 @@ export async function createDonut(
 
   updateTag("products");
   revalidatePath("/dashboard/products");
-  return {};
+  return { product: createdProduct };
 }
 
 export async function updateDonut(
@@ -141,7 +148,8 @@ export async function updateDonut(
       return { error: "المنتج المطلوب غير موجود." };
     }
 
-    let imageUrl = removeImageValue === "true" ? null : existingProduct.image_url;
+    let imageUrl =
+      removeImageValue === "true" ? null : existingProduct.image_url;
     if (image) imageUrl = await uploadDonutImage(image, supabase);
 
     const { data: updatedProduct, error } = await supabase

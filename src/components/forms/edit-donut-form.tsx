@@ -8,7 +8,7 @@ import { updateDonut } from "@/app/dashboard/products/actions";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 
@@ -24,9 +24,7 @@ import Link from "next/link";
 type Donut = {
   id: string;
   name: string;
-  description: string | null;
   price: number;
-  quantity: number;
   image_url: string | null;
   is_available: boolean;
 };
@@ -45,9 +43,9 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
 
   const [form, setForm] = useState({
     name: donut.name ?? "",
-    description: donut.description ?? "",
+
     price: String(donut.price ?? ""),
-    quantity: String(donut.quantity ?? ""),
+
     image: null as File | null,
     image_url: donut.image_url,
     is_available: donut.is_available,
@@ -78,9 +76,8 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
   function resetForm() {
     setForm({
       name: donut.name ?? "",
-      description: donut.description ?? "",
       price: String(donut.price ?? ""),
-      quantity: String(donut.quantity ?? ""),
+
       image: null,
       image_url: donut.image_url,
       is_available: donut.is_available,
@@ -105,7 +102,7 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
     setError("");
 
     const price = Number(form.price);
-    const quantity = Number(form.quantity);
+
 
     if (!form.name.trim()) {
       setError("من فضلك أدخل اسم الدونات");
@@ -117,10 +114,6 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
       return;
     }
 
-    if (form.quantity === "" || !Number.isInteger(quantity) || quantity < 0) {
-      setError("من فضلك أدخل كمية صحيحة");
-      return;
-    }
 
     setLoading(true);
 
@@ -128,9 +121,7 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
       const formData = new FormData();
       formData.set("id", donut.id);
       formData.set("name", form.name.trim());
-      formData.set("description", form.description.trim());
       formData.set("price", String(price));
-      formData.set("quantity", String(quantity));
       formData.set("is_available", String(form.is_available));
       formData.set("remove_image", String(form.image_url === null));
       if (form.image) {
@@ -171,16 +162,9 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
         />
       </div>
 
-      <div className="space-y-2">
-        <Label>الوصف</Label>
-        <Textarea
-          value={form.description}
-          onChange={(e) => updateForm("description", e.target.value)}
-          placeholder="وصف الدونات..."
-        />
-      </div>
 
-      <div className="grid grid-cols-2 gap-3">
+
+    
         <div className="space-y-2">
           <Label>السعر</Label>
           <Input
@@ -193,18 +177,8 @@ export default function EditDonutForm({ donut, mode = "page" }: Props) {
           />
         </div>
 
-        <div className="space-y-2">
-          <Label>الكمية</Label>
-          <Input
-            type="number"
-            min="0"
-            step="1"
-            value={form.quantity}
-            onChange={(e) => updateForm("quantity", e.target.value)}
-            required
-          />
-        </div>
-      </div>
+     
+   
 
       <div className="space-y-2">
         <Label>صورة الدونات</Label>

@@ -3,18 +3,11 @@ import "server-only";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
 
-const productListFields =
-  "id, name, description, price, image_url, is_available, created_at, quantity";
-const productEditFields =
-  "id, name, description, price, quantity, image_url, is_available";
-
 // Keep these authenticated reads uncached until public product RLS access is verified.
 export async function getAdminProducts() {
   await requireAdmin();
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("donuts")
-    .select(productListFields);
+  const { data, error } = await supabase.from("donuts").select("*");
 
   if (error) throw error;
   return data;
@@ -25,7 +18,7 @@ export async function getAdminProduct(id: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("donuts")
-    .select(productEditFields)
+    .select("*")
     .eq("id", id)
     .maybeSingle();
 

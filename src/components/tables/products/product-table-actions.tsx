@@ -3,9 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
-import { DropdownMenuContent, DropdownMenuItem } from "../ui/dropdown-menu";
+import { DropdownMenuContent, DropdownMenuItem } from "../../ui/dropdown-menu";
 import Link from "next/link";
-import { deleteDonut } from "@/app/dashboard/products/actions";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,8 +17,10 @@ import {
 
 export default function ProductTableActions({
   productId,
+  onDeleteProduct,
 }: {
   productId: string;
+  onDeleteProduct: (productId: string) => Promise<{ error?: string }>;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -33,7 +34,7 @@ export default function ProductTableActions({
     setError("");
 
     try {
-      const result = await deleteDonut(productId);
+      const result = await onDeleteProduct(productId);
       if (result.error) {
         setError(result.error);
         return;
@@ -44,7 +45,9 @@ export default function ProductTableActions({
     } catch {
       setError("تعذر حذف المنتج، يرجى المحاولة مرة أخرى.");
     } finally {
-      setPending(false);
+      setTimeout(() => {
+        setPending(false);
+      }, 500);
     }
   }
 

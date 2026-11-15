@@ -1,13 +1,15 @@
-import AddDonutForm from "@/components/forms/add-donut-dialog";
-import ProductsTable from "@/components/tables/products-table";
+import ProductsTable from "@/components/tables/products/products-table";
 import { Loader } from "lucide-react";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth/admin";
+import { connection } from "next/server";
 
 export default function Products() {
   return (
     <Suspense
-      fallback={<p className="text-sm text-muted-foreground">جارٍ التحميل...</p>}
+      fallback={
+        <p className="text-sm text-muted-foreground">جارٍ التحميل...</p>
+      }
     >
       <AdminProductsPage />
     </Suspense>
@@ -15,6 +17,7 @@ export default function Products() {
 }
 
 async function AdminProductsPage() {
+  await connection();
   await requireAdmin();
 
   return (
@@ -29,7 +32,6 @@ async function AdminProductsPage() {
         }
       >
         <ProductsTable />
-        <AddDonutForm />
       </Suspense>
     </>
   );
