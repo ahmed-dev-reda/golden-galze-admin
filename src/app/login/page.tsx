@@ -9,7 +9,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 
 export default function LoginPage({
@@ -51,7 +50,9 @@ async function LoginPageContent({
             <LockKeyhole className="size-6" />
           </div>
 
-          <CardTitle className="text-2xl">تسجيل دخول الأدمن</CardTitle>
+          <h1 className="font-heading text-2xl leading-normal font-medium">
+            تسجيل دخول الأدمن
+          </h1>
 
           <CardDescription>سجل دخولك لإدارة متجر Golden Glaze</CardDescription>
         </CardHeader>

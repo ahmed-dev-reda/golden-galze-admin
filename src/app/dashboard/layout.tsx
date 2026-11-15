@@ -26,8 +26,9 @@ export default function Layout({ children }: { children: ReactNode }) {
 }
 
 async function AdminDashboard({ children }: { children: ReactNode }) {
-  await requireAdmin();
   await connection();
+  await requireAdmin();
+
   return (
     <SidebarProvider dir="rtl">
       <AppSidebar />
