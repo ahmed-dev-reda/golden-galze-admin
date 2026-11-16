@@ -13,9 +13,10 @@ export default function SidebarItems() {
     <SidebarMenu className="gap-2">
       {routes.map((route) => {
         const Icon = route.icon;
-
-        const active = pathname === route.href;
-
+        const active =
+          route.href === "/dashboard"
+            ? pathname === "/dashboard"
+            : pathname === route.href || pathname.startsWith(`${route.href}/`);
         return (
           <SidebarMenuItem key={route.href}>
             <Link

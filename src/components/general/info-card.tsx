@@ -15,11 +15,13 @@ export default function InfoCard({
     <Card className="flex-1 basis-sm">
       <CardHeader className="pr-4">
         <CardTitle className="flex gap-2">
-          <Icon className="bg-green-500/35 text-green-500 rounded-md p-1" />
-          <span className="text-lg font-medium text-gray-300/90">{title}</span>
+          <Icon className="bg-green-700/35 text-green-700 rounded-md p-1 dark:text-green-500 dark:bg-green-400/40" />
+          <span className="text-lg font-medium text-gray-800 dark:text-gray-300/90">
+            {title}
+          </span>
         </CardTitle>
       </CardHeader>
-      <CardDescription className="font-bold text-white text-xl pr-4">
+      <CardDescription className="font-bold text-black dark:text-white text-xl pr-4">
         {value}
       </CardDescription>
     </Card>

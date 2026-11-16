@@ -11,6 +11,7 @@ export type Donut = {
   is_available: boolean;
   created_at: string;
   quantity: number;
+  category: string;
 };
 
 export default async function ProductsTable() {

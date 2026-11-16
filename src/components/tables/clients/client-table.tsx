@@ -21,12 +21,20 @@ export type Customer = {
   created_at: string;
   address: string | null;
 };
-export default async function ClientsTable() {
+export default async function ClientsTable({
+  blockedOnly = false,
+}: {
+  blockedOnly?: boolean;
+}) {
   await connection();
   const [customers, orders] = await Promise.all([
     getAdminCustomers(),
     getAdminOrders(),
   ]);
+  const displayedCustomers = blockedOnly
+    ? customers.filter((customer) => customer.is_blocked)
+    : customers.filter((customer) => !customer.is_blocked);
+
   return (
     <div className="rounded-xl border">
       <Table>
@@ -41,14 +49,16 @@ export default async function ClientsTable() {
         </TableHeader>
 
         <TableBody>
-          {customers.length === 0 ? (
+          {displayedCustomers.length === 0 ? (
             <TableRow>
               <TableCell colSpan={5} className="py-8 text-center">
-                لا يوجد عملاء لعرضهم.
+                {blockedOnly
+                  ? "لا يوجد عملاء محظورون."
+                  : "لا يوجد عملاء لعرضهم."}
               </TableCell>
             </TableRow>
           ) : (
-            customers.map((customer) => {
+            displayedCustomers.map((customer) => {
               const userOrders = orders.find(
                 (order) => order.customer_id === customer.id,
               );

@@ -45,5 +45,39 @@ export async function setCustomerBlocked(
   }
 
   revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard/clients/blocked");
   return {};
+}
+
+export async function blockCustomerByPhone(
+  phone: string,
+): Promise<CustomerBlockActionResult> {
+  await requireAdmin();
+
+  const normalizedPhone = typeof phone === "string" ? phone.trim() : "";
+  if (!normalizedPhone || normalizedPhone.length > 32) {
+    return { error: "يرجى إدخال رقم هاتف صحيح." };
+  }
+
+  const supabase = await createClient();
+  const { data: customer, error } = await supabase
+    .from("customers")
+    .select("id, is_blocked")
+    .eq("phone", normalizedPhone)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Unable to find customer by phone.", error);
+    return { error: "تعذر البحث عن العميل، يرجى المحاولة مرة أخرى." };
+  }
+
+  if (!customer) {
+    return { error: "لم يتم العثور على عميل بهذا الرقم." };
+  }
+
+  if (customer.is_blocked) {
+    return { error: "هذا العميل محظور بالفعل." };
+  }
+
+  return setCustomerBlocked(customer.id, true);
 }

@@ -5,16 +5,41 @@ import { Suspense } from "react";
 import { DollarSign, Users, VanIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { connection } from "next/server";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardDescription, CardHeader } from "@/components/ui/card";
 
 export default function Dashboard() {
   return (
     <Suspense
       fallback={
-        <p className="text-sm text-muted-foreground">جارٍ التحميل...</p>
+        <DashboardCardsSkeleton />
       }
     >
       <AdminDashboard />
     </Suspense>
+  );
+}
+
+function DashboardCardsSkeleton() {
+  return (
+    <>
+      <h1 className="mb-4 text-2xl">لوحة التحكم</h1>
+      <div className="flex flex-wrap gap-8 py-6">
+        {Array.from({ length: 3 }, (_, index) => (
+          <Card key={index} className="flex-1 basis-sm">
+            <CardHeader className="pr-4">
+              <div className="flex items-center gap-2">
+                <Skeleton className="size-8 rounded-md" />
+                <Skeleton className="h-5 w-28" />
+              </div>
+            </CardHeader>
+            <CardDescription className="pr-4">
+              <Skeleton className="h-7 w-24" />
+            </CardDescription>
+          </Card>
+        ))}
+      </div>
+    </>
   );
 }
 

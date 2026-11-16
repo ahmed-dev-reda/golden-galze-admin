@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
 import { uploadDonutImage } from "@/lib/supabase/upload-image";
+import { isDonutCategory } from "@/lib/donut-categories";
 import type { Donut } from "@/components/tables/products/products-table";
 
 type ProductActionResult = { error?: string };
@@ -26,6 +27,7 @@ function getProductValues(formData: FormData) {
   const name = getString(formData, "name")?.trim();
   const priceValue = getString(formData, "price");
   const availabilityValue = getString(formData, "is_available");
+  const category = getString(formData, "category");
   const price = Number(priceValue);
 
   if (
@@ -34,6 +36,8 @@ function getProductValues(formData: FormData) {
     !priceValue ||
     !Number.isSafeInteger(price) ||
     price <= 0 ||
+    !category ||
+    !isDonutCategory(category) ||
     (availabilityValue !== "true" && availabilityValue !== "false")
   ) {
     return null;
@@ -44,6 +48,7 @@ function getProductValues(formData: FormData) {
 
     price,
 
+    category,
     is_available: availabilityValue === "true",
   };
 }

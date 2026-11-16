@@ -11,6 +11,17 @@ import { Input } from "@/components/ui/input";
 
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  DONUT_CATEGORIES,
+  isDonutCategory,
+} from "@/lib/donut-categories";
 
 import {
   Dialog,
@@ -49,6 +60,7 @@ export default function EditDonutForm({
     image: null as File | null,
     image_url: donut.image_url,
     is_available: donut.is_available,
+    category: isDonutCategory(donut.category) ? donut.category : "",
   });
 
   const [preview, setPreview] = useState<string | null>(null);
@@ -81,6 +93,7 @@ export default function EditDonutForm({
       image: null,
       image_url: donut.image_url,
       is_available: donut.is_available,
+      category: isDonutCategory(donut.category) ? donut.category : "",
     });
 
     setError("");
@@ -113,6 +126,11 @@ export default function EditDonutForm({
       return;
     }
 
+    if (!isDonutCategory(form.category)) {
+      setError("من فضلك اختر نوع الدونات");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -121,6 +139,7 @@ export default function EditDonutForm({
       formData.set("name", form.name.trim());
       formData.set("price", String(price));
       formData.set("is_available", String(form.is_available));
+      formData.set("category", form.category);
       formData.set("remove_image", String(form.image_url === null));
       if (form.image) {
         formData.set("image", form.image);
@@ -174,8 +193,26 @@ export default function EditDonutForm({
           />
         </div>
 
-     
-   
+        <div className="space-y-2">
+          <Label htmlFor="edit-donut-category">نوع الدونات</Label>
+          <Select
+            value={form.category}
+            onValueChange={(value) => {
+              if (isDonutCategory(value)) updateForm("category", value);
+            }}
+          >
+            <SelectTrigger id="edit-donut-category" className="w-full">
+              <SelectValue placeholder="اختر النوع" />
+            </SelectTrigger>
+            <SelectContent>
+              {DONUT_CATEGORIES.map((category) => (
+                <SelectItem key={category} value={category}>
+                  {category}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
       <div className="space-y-2">
         <Label>صورة الدونات</Label>

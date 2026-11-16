@@ -18,13 +18,34 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  DONUT_CATEGORIES,
+  isDonutCategory,
+  type DonutCategory,
+} from "@/lib/donut-categories";
 import { CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react";
 
-const initialForm = {
+type DonutForm = {
+  name: string;
+  price: string;
+  image: File | null;
+  is_available: boolean;
+  category: DonutCategory | "";
+};
+
+const initialForm: DonutForm = {
   name: "",
   price: "",
   image: null as File | null,
   is_available: true,
+  category: "",
 };
 
 export default function AddDonutDialog({
@@ -94,6 +115,11 @@ export default function AddDonutDialog({
       return;
     }
 
+    if (!isDonutCategory(form.category)) {
+      setError("من فضلك اختر نوع الدونات");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -102,6 +128,7 @@ export default function AddDonutDialog({
       formData.set("price", String(price));
 
       formData.set("is_available", String(form.is_available));
+      formData.set("category", form.category);
       if (form.image) {
         formData.set("image", form.image);
       }
@@ -198,6 +225,27 @@ export default function AddDonutDialog({
                   required
                 />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="donut-category">نوع الدونات</Label>
+              <Select
+                value={form.category}
+                onValueChange={(value) => {
+                  if (isDonutCategory(value)) updateForm("category", value);
+                }}
+              >
+                <SelectTrigger id="donut-category" className="w-full">
+                  <SelectValue placeholder="اختر النوع" />
+                </SelectTrigger>
+                <SelectContent>
+                  {DONUT_CATEGORIES.map((category) => (
+                    <SelectItem key={category} value={category}>
+                      {category}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-2">

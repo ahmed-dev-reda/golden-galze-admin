@@ -86,13 +86,15 @@ export default function ProductsTableClient({
   return (
     <>
       <div className="rounded-xl border overflow-x-auto">
-        <Table>
+        <Table className="min-w-md">
           <TableHeader>
             <TableRow>
-              <TableHead className="text-right">المنتج</TableHead>
+              <TableHead className="text-right " colSpan={3}>
+                المنتج
+              </TableHead>
               <TableHead className="text-right">السعر</TableHead>
               <TableHead className="text-right">الحالة</TableHead>
-              <TableHead className="text-right">تاريخ الإضافة</TableHead>
+              <TableHead className="text-right">النوع</TableHead>
               <TableHead className="text-left">الإجراءات</TableHead>
             </TableRow>
           </TableHeader>
@@ -101,7 +103,7 @@ export default function ProductsTableClient({
             {donuts.length > 0 ? (
               donuts.map((donut) => (
                 <TableRow key={donut.id}>
-                  <TableCell>
+                  <TableCell colSpan={3}>
                     <div className="flex items-center gap-3">
                       {donut.image_url ? (
                         <Image
@@ -132,7 +134,7 @@ export default function ProductsTableClient({
                   </TableCell>
 
                   <TableCell>
-                    {new Date(donut.created_at).toLocaleDateString("ar-EG")}
+                    {donut.category}
                   </TableCell>
 
                   <TableCell className="text-left">
