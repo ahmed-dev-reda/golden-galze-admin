@@ -1,4 +1,4 @@
-import { Donut, LayoutDashboard, Users, Van } from "lucide-react";
+import { Donut, LayoutDashboard, Settings, Users, Van } from "lucide-react";
 import { LucideIcon } from "lucide-react/types";
 
 export type SideBarRoute = {
@@ -11,4 +11,5 @@ export const routes: SideBarRoute[] = [
   { href: "/dashboard/products", name: "الدوناتس", icon: Donut },
   { href: "/dashboard/orders", name: "الطلبات", icon: Van },
   { href: "/dashboard/clients", name: "الزباين", icon: Users },
+  { href: "/dashboard/settings", name: "إعدادات المتجر", icon: Settings },
 ];
