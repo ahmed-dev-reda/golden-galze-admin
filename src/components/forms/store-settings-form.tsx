@@ -30,11 +30,36 @@ export default function StoreSettingsForm({
     initialSettings.instagram_url,
   );
   const [youtubeUrl, setYoutubeUrl] = useState(initialSettings.youtube_url);
+  const [storePhone, setStorePhone] = useState(initialSettings.store_phone);
+  const [whatsappPhone, setWhatsappPhone] = useState(
+    initialSettings.whatsapp_phone,
+  );
+  const [alternateContactPhone, setAlternateContactPhone] = useState(
+    initialSettings.alternate_contact_phone,
+  );
+  const [cashEnabled, setCashEnabled] = useState(
+    initialSettings.cash_on_delivery_enabled,
+  );
+  const [instapayEnabled, setInstapayEnabled] = useState(
+    initialSettings.instapay_enabled,
+  );
+  const [instapayAccount, setInstapayAccount] = useState(
+    initialSettings.instapay_account,
+  );
+  const [orderingEnabled, setOrderingEnabled] = useState(
+    initialSettings.ordering_enabled,
+  );
+  const [storeClosedMessage, setStoreClosedMessage] = useState(
+    initialSettings.store_closed_message,
+  );
   const [deliveryFee, setDeliveryFee] = useState(
     String(initialSettings.delivery_fee),
   );
   const [deliveryAreas, setDeliveryAreas] = useState(
     initialSettings.delivery_areas,
+  );
+  const [deliveryFees, setDeliveryFees] = useState(
+    initialSettings.delivery_fees,
   );
   const [newArea, setNewArea] = useState("");
   const [saving, setSaving] = useState(false);
@@ -45,10 +70,21 @@ export default function StoreSettingsForm({
     tiktokUrl.trim() !== savedSettings.tiktok_url ||
     instagramUrl.trim() !== savedSettings.instagram_url ||
     youtubeUrl.trim() !== savedSettings.youtube_url ||
+    storePhone.trim() !== savedSettings.store_phone ||
+    whatsappPhone.trim() !== savedSettings.whatsapp_phone ||
+    alternateContactPhone.trim() !== savedSettings.alternate_contact_phone ||
+    cashEnabled !== savedSettings.cash_on_delivery_enabled ||
+    instapayEnabled !== savedSettings.instapay_enabled ||
+    instapayAccount.trim() !== savedSettings.instapay_account ||
+    orderingEnabled !== savedSettings.ordering_enabled ||
+    storeClosedMessage.trim() !== savedSettings.store_closed_message ||
     Number(deliveryFee) !== savedSettings.delivery_fee ||
     deliveryAreas.length !== savedSettings.delivery_areas.length ||
     deliveryAreas.some(
       (area, index) => area.trim() !== savedSettings.delivery_areas[index],
+    ) ||
+    deliveryAreas.some(
+      (area) => deliveryFees[area] !== savedSettings.delivery_fees[area],
     );
 
   useEffect(() => {
@@ -83,6 +119,7 @@ export default function StoreSettingsForm({
     }
 
     setDeliveryAreas((areas) => [...areas, area]);
+    setDeliveryFees((fees) => ({ ...fees, [area]: Number(deliveryFee) }));
     setNewArea("");
     setError("");
     setSuccess("");
@@ -108,16 +145,39 @@ export default function StoreSettingsForm({
         tiktok_url: tiktokUrl.trim(),
         instagram_url: instagramUrl.trim(),
         youtube_url: youtubeUrl.trim(),
+        store_phone: storePhone.trim(),
+        whatsapp_phone: whatsappPhone.trim(),
+        alternate_contact_phone: alternateContactPhone.trim(),
+        cash_on_delivery_enabled: cashEnabled,
+        instapay_enabled: instapayEnabled,
+        instapay_account: instapayAccount.trim(),
+        ordering_enabled: orderingEnabled,
+        store_closed_message: storeClosedMessage.trim(),
         delivery_fee: Number(deliveryFee),
         delivery_areas: deliveryAreas.map((area) => area.trim()),
+        delivery_fees: Object.fromEntries(
+          deliveryAreas.map((area) => [
+            area.trim(),
+            Number(deliveryFees[area] ?? deliveryFee),
+          ]),
+        ),
       };
       setSavedSettings(updatedSettings);
       setFacebookUrl(updatedSettings.facebook_url);
       setTiktokUrl(updatedSettings.tiktok_url);
       setInstagramUrl(updatedSettings.instagram_url);
       setYoutubeUrl(updatedSettings.youtube_url);
+      setStorePhone(updatedSettings.store_phone);
+      setWhatsappPhone(updatedSettings.whatsapp_phone);
+      setAlternateContactPhone(updatedSettings.alternate_contact_phone);
+      setCashEnabled(updatedSettings.cash_on_delivery_enabled);
+      setInstapayEnabled(updatedSettings.instapay_enabled);
+      setInstapayAccount(updatedSettings.instapay_account);
+      setOrderingEnabled(updatedSettings.ordering_enabled);
+      setStoreClosedMessage(updatedSettings.store_closed_message);
       setDeliveryFee(String(updatedSettings.delivery_fee));
       setDeliveryAreas(updatedSettings.delivery_areas);
+      setDeliveryFees(updatedSettings.delivery_fees);
       setSuccess("تم حفظ إعدادات المتجر بنجاح.");
 
       router.refresh();
@@ -131,6 +191,57 @@ export default function StoreSettingsForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>بيانات التواصل</CardTitle>
+            <CardDescription>
+              تظهر أرقام التواصل المضافة في واجهة المتجر.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="store-phone">رقم المتجر</Label>
+              <Input
+                id="store-phone"
+                name="store_phone"
+                type="tel"
+                dir="ltr"
+                value={storePhone}
+                onChange={(event) => setStorePhone(event.target.value)}
+                disabled={saving}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="whatsapp-phone">رقم WhatsApp</Label>
+              <Input
+                id="whatsapp-phone"
+                name="whatsapp_phone"
+                type="tel"
+                dir="ltr"
+                value={whatsappPhone}
+                onChange={(event) => setWhatsappPhone(event.target.value)}
+                disabled={saving}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="alternate-contact-phone">
+                رقم تواصل بديل (اختياري)
+              </Label>
+              <Input
+                id="alternate-contact-phone"
+                name="alternate_contact_phone"
+                type="tel"
+                dir="ltr"
+                value={alternateContactPhone}
+                onChange={(event) =>
+                  setAlternateContactPhone(event.target.value)
+                }
+                disabled={saving}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>منصات التواصل الاجتماعي</CardTitle>
@@ -196,9 +307,91 @@ export default function StoreSettingsForm({
 
         <Card>
           <CardHeader>
+            <CardTitle>طرق الدفع</CardTitle>
+            <CardDescription>
+              فعّل طرق الدفع المتاحة للعملاء. لا يُعد رفع الإيصال تأكيدًا للدفع.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <label className="flex items-center gap-3 text-sm">
+              <input
+                className="size-4 accent-primary"
+                name="cash_on_delivery_enabled"
+                type="checkbox"
+                checked={cashEnabled}
+                onChange={(event) => setCashEnabled(event.target.checked)}
+                disabled={saving}
+              />
+              الدفع عند الاستلام
+            </label>
+            <label className="flex items-center gap-3 text-sm">
+              <input
+                className="size-4 accent-primary"
+                name="instapay_enabled"
+                type="checkbox"
+                checked={instapayEnabled}
+                onChange={(event) => setInstapayEnabled(event.target.checked)}
+                disabled={saving}
+              />
+              تفعيل InstaPay
+            </label>
+            <div className="space-y-2">
+              <Label htmlFor="instapay-account">رقم أو بيانات حساب InstaPay</Label>
+              <Input
+                id="instapay-account"
+                name="instapay_account"
+                value={instapayAccount}
+                onChange={(event) => setInstapayAccount(event.target.value)}
+                maxLength={200}
+                required={instapayEnabled}
+                disabled={saving}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>إتاحة استقبال الطلبات</CardTitle>
+            <CardDescription>
+              يمكنك إيقاف استقبال الطلبات مؤقتًا مع عرض رسالة للعملاء.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <label className="flex items-center gap-3 text-sm">
+              <input
+                className="size-4 accent-primary"
+                name="ordering_enabled"
+                type="checkbox"
+                checked={orderingEnabled}
+                onChange={(event) => setOrderingEnabled(event.target.checked)}
+                disabled={saving}
+              />
+              استقبال الطلبات مفعّل
+            </label>
+            <div className="space-y-2">
+              <Label htmlFor="store-closed-message">
+                رسالة إغلاق المتجر (اختياري)
+              </Label>
+              <Input
+                id="store-closed-message"
+                name="store_closed_message"
+                value={storeClosedMessage}
+                onChange={(event) =>
+                  setStoreClosedMessage(event.target.value)
+                }
+                maxLength={300}
+                disabled={saving}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>إعدادات التوصيل</CardTitle>
             <CardDescription>
-              حدد سعر التوصيل ومناطقه داخل محافظة الإسكندرية.
+              حدد سعر التوصيل لكل منطقة متاحة.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -221,7 +414,7 @@ export default function StoreSettingsForm({
               <div>
                 <h3 className="text-sm font-medium">مناطق التوصيل</h3>
                 <p className="text-sm text-muted-foreground">
-                  أضف كل منطقة في الإسكندرية بشكل منفصل.
+                  أضف كل منطقة توصيل وسعرها بشكل منفصل.
                 </p>
               </div>
               <div className="flex gap-2">
@@ -245,45 +438,84 @@ export default function StoreSettingsForm({
               </div>
 
               {deliveryAreas.length > 0 ? (
-                <ul className="space-y-2">
-                  {deliveryAreas.map((area, index) => (
-                    <li
-                      key={`${index}-${area}`}
-                      className="flex items-center gap-2"
-                    >
-                      <Input
-                        value={area}
-                        onChange={(event) => {
-                          const value = event.target.value;
-                          setDeliveryAreas((areas) =>
-                            areas.map((item, itemIndex) =>
-                              itemIndex === index ? value : item,
-                            ),
-                          );
-                        }}
-                        maxLength={100}
-                        required
-                        disabled={saving}
-                        aria-label={`منطقة التوصيل ${index + 1}`}
-                      />
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="destructive"
-                        onClick={() =>
-                          setDeliveryAreas((areas) =>
-                            areas.filter((_, itemIndex) => itemIndex !== index),
-                          )
-                        }
-                        disabled={saving}
-                        aria-label={`حذف ${area}`}
+                <>
+                  <ul className="space-y-2">
+                    {deliveryAreas.map((area, index) => (
+                      <li
+                        key={`${index}-${area}`}
+                        className="flex items-center gap-2"
                       >
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                      <input type="hidden" name="delivery_areas" value={area} />
-                    </li>
-                  ))}
-                </ul>
+                        <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+                          <Input
+                            value={area}
+                            onChange={(event) => {
+                              const value = event.target.value;
+                              setDeliveryAreas((areas) =>
+                                areas.map((item, itemIndex) =>
+                                  itemIndex === index ? value : item,
+                                ),
+                              );
+                              setDeliveryFees((fees) => ({
+                                ...fees,
+                                [value]: fees[area] ?? Number(deliveryFee),
+                              }));
+                            }}
+                            maxLength={100}
+                            required
+                            disabled={saving}
+                            aria-label={`منطقة التوصيل ${index + 1}`}
+                          />
+                          <Input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={deliveryFees[area] ?? deliveryFee}
+                            onChange={(event) =>
+                              setDeliveryFees((fees) => ({
+                                ...fees,
+                                [area]: Number(event.target.value),
+                              }))
+                            }
+                            required
+                            disabled={saving}
+                            aria-label={`سعر توصيل ${area}`}
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="destructive"
+                          onClick={() =>
+                            setDeliveryAreas((areas) =>
+                              areas.filter((_, itemIndex) => itemIndex !== index),
+                            )
+                          }
+                          disabled={saving}
+                          aria-label={`حذف ${area}`}
+                        >
+                          <Trash2 aria-hidden="true" />
+                        </Button>
+                        <input
+                          type="hidden"
+                          name="delivery_areas"
+                          value={area}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                  <input
+                    type="hidden"
+                    name="delivery_fees"
+                    value={JSON.stringify(
+                      Object.fromEntries(
+                        deliveryAreas.map((area) => [
+                          area.trim(),
+                          deliveryFees[area] ?? Number(deliveryFee),
+                        ]),
+                      ),
+                    )}
+                  />
+                </>
               ) : (
                 <p className="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
                   أضف منطقة توصيل واحدة على الأقل.

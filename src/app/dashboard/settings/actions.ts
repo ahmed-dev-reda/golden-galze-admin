@@ -26,6 +26,10 @@ function isValidOptionalUrl(value: string) {
   }
 }
 
+function isValidOptionalPhone(value: string) {
+  return !value || /^[+0-9\s()-]{8,20}$/.test(value);
+}
+
 export async function saveStoreSettings(
   formData: FormData,
 ): Promise<SaveStoreSettingsResult> {
@@ -35,7 +39,19 @@ export async function saveStoreSettings(
   const tiktokUrl = getString(formData, "tiktok_url");
   const instagramUrl = getString(formData, "instagram_url");
   const youtubeUrl = getString(formData, "youtube_url");
+  const storePhone = getString(formData, "store_phone");
+  const whatsappPhone = getString(formData, "whatsapp_phone");
+  const alternateContactPhone = getString(formData, "alternate_contact_phone");
+  const instapayAccount = getString(formData, "instapay_account");
+  const storeClosedMessage = getString(formData, "store_closed_message");
+  const cashEnabledValue = formData.get("cash_on_delivery_enabled");
+  const instapayEnabledValue = formData.get("instapay_enabled");
+  const orderingEnabledValue = formData.get("ordering_enabled");
+  const cashEnabled = cashEnabledValue === "on";
+  const instapayEnabled = instapayEnabledValue === "on";
+  const orderingEnabled = orderingEnabledValue === "on";
   const deliveryFeeValue = getString(formData, "delivery_fee");
+  const deliveryFeesValue = getString(formData, "delivery_fees");
   const rawAreas = formData.getAll("delivery_areas");
 
   if (
@@ -43,11 +59,32 @@ export async function saveStoreSettings(
     tiktokUrl === null ||
     instagramUrl === null ||
     youtubeUrl === null ||
+    storePhone === null ||
+    whatsappPhone === null ||
+    alternateContactPhone === null ||
+    instapayAccount === null ||
+    storeClosedMessage === null ||
     ![facebookUrl, tiktokUrl, instagramUrl, youtubeUrl].every(
       isValidOptionalUrl,
     )
   ) {
     return { error: "يرجى إدخال روابط صحيحة تبدأ بـ http أو https." };
+  }
+
+  if (
+    ![cashEnabledValue, instapayEnabledValue, orderingEnabledValue].every(
+      (value) => value === null || value === "on",
+    ) ||
+    ![storePhone, whatsappPhone, alternateContactPhone].every(
+      isValidOptionalPhone,
+    ) ||
+    instapayAccount.length > 200 ||
+    storeClosedMessage.length > 300 ||
+    (instapayEnabled && !instapayAccount)
+  ) {
+    return {
+      error: "يرجى مراجعة أرقام التواصل وبيانات InstaPay ورسالة الإغلاق.",
+    };
   }
 
   if (
@@ -73,6 +110,33 @@ export async function saveStoreSettings(
     };
   }
 
+  let deliveryFeesInput: unknown;
+  try {
+    deliveryFeesInput = deliveryFeesValue ? JSON.parse(deliveryFeesValue) : null;
+  } catch {
+    return { error: "تعذر قراءة أسعار التوصيل لكل منطقة." };
+  }
+  if (
+    !deliveryFeesInput ||
+    typeof deliveryFeesInput !== "object" ||
+    Array.isArray(deliveryFeesInput)
+  ) {
+    return { error: "حدد سعر توصيل صحيحًا لكل منطقة." };
+  }
+  const deliveryFees: Record<string, number> = {};
+  for (const area of deliveryAreas) {
+    const fee = (deliveryFeesInput as Record<string, unknown>)[area];
+    if (
+      typeof fee !== "number" ||
+      !Number.isFinite(fee) ||
+      fee < 0 ||
+      !/^\d{1,8}(?:\.\d{1,2})?$/.test(String(fee))
+    ) {
+      return { error: `سعر التوصيل لمنطقة ${area} غير صحيح.` };
+    }
+    deliveryFees[area] = fee;
+  }
+
   const supabase = await createClient();
   try {
     const { data, error } = await supabase
@@ -84,8 +148,17 @@ export async function saveStoreSettings(
           tiktok_url: tiktokUrl,
           instagram_url: instagramUrl,
           youtube_url: youtubeUrl,
+          store_phone: storePhone,
+          whatsapp_phone: whatsappPhone,
+          alternate_contact_phone: alternateContactPhone,
+          cash_on_delivery_enabled: cashEnabled,
+          instapay_enabled: instapayEnabled,
+          instapay_account: instapayAccount,
+          ordering_enabled: orderingEnabled,
+          store_closed_message: storeClosedMessage,
           delivery_fee: Number(deliveryFeeValue),
           delivery_areas: deliveryAreas,
+          delivery_fees: deliveryFees,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "id" },
@@ -108,5 +181,7 @@ export async function saveStoreSettings(
   }
 
   revalidatePath("/dashboard/settings");
+  revalidatePath("/", "layout");
+  revalidatePath("/checkout");
   return { success: true };
 }

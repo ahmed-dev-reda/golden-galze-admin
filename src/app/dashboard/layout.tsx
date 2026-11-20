@@ -33,7 +33,7 @@ async function AdminDashboard({ children }: { children: ReactNode }) {
     <SidebarProvider dir="rtl">
       <AppSidebar />
 
-      <main className="min-h-svh min-w-0 flex-1 bg-background">
+      <main className="min-h-svh min-w-0 flex-1 bg-background ">
         <AppHeader />
 
         <div className="p-4 md:p-6">{children}</div>

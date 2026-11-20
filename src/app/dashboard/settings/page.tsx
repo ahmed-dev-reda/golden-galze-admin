@@ -21,7 +21,7 @@ async function AdminStoreSettingsPage() {
       <div>
         <h1 className="text-2xl">إعدادات المتجر</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          إدارة روابط التواصل وسعر ومناطق التوصيل.
+          إدارة التواصل والدفع والتوصيل وإتاحة استقبال الطلبات.
         </p>
       </div>
       <StoreSettingsForm initialSettings={settings} />

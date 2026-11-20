@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, Trash2, X } from "lucide-react";
 
 import { updateDonut } from "@/app/dashboard/products/actions";
 
@@ -18,10 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  DONUT_CATEGORIES,
-  isDonutCategory,
-} from "@/lib/donut-categories";
+import { DONUT_CATEGORIES, isDonutCategory } from "@/lib/donut-categories";
 
 import {
   Dialog,
@@ -178,41 +175,38 @@ export default function EditDonutForm({
         />
       </div>
 
+      <div className="space-y-2">
+        <Label>السعر</Label>
+        <Input
+          type="number"
+          min="1"
+          step="1"
+          value={form.price}
+          onChange={(e) => updateForm("price", e.target.value)}
+          required
+        />
+      </div>
 
-
-    
-        <div className="space-y-2">
-          <Label>السعر</Label>
-          <Input
-            type="number"
-            min="1"
-            step="1"
-            value={form.price}
-            onChange={(e) => updateForm("price", e.target.value)}
-            required
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="edit-donut-category">نوع الدونات</Label>
-          <Select
-            value={form.category}
-            onValueChange={(value) => {
-              if (isDonutCategory(value)) updateForm("category", value);
-            }}
-          >
-            <SelectTrigger id="edit-donut-category" className="w-full">
-              <SelectValue placeholder="اختر النوع" />
-            </SelectTrigger>
-            <SelectContent>
-              {DONUT_CATEGORIES.map((category) => (
-                <SelectItem key={category} value={category}>
-                  {category}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      <div className="space-y-2">
+        <Label htmlFor="edit-donut-category">نوع الدونات</Label>
+        <Select
+          value={form.category}
+          onValueChange={(value) => {
+            if (isDonutCategory(value)) updateForm("category", value);
+          }}
+        >
+          <SelectTrigger id="edit-donut-category" className="w-full">
+            <SelectValue placeholder="اختر النوع" />
+          </SelectTrigger>
+          <SelectContent>
+            {DONUT_CATEGORIES.map((category) => (
+              <SelectItem key={category} value={category}>
+                {category}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
       <div className="space-y-2">
         <Label>صورة الدونات</Label>
@@ -235,7 +229,7 @@ export default function EditDonutForm({
                 updateForm("image_url", null);
               }}
             >
-              <X className="h-4 w-4" />
+              <Trash2 className="h-4 w-4" />
             </Button>
           </div>
         )}
@@ -292,7 +286,7 @@ export default function EditDonutForm({
     >
       <DialogContent
         dir="rtl"
-        className="max-h-[90vh] overflow-y-auto sm:max-w-[500px]"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[400px]"
         showCloseButton={!loading}
         onEscapeKeyDown={(event) => {
           if (loading) event.preventDefault();

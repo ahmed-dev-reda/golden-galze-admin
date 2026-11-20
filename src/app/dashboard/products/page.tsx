@@ -17,9 +17,6 @@ export default function Products() {
 }
 
 async function AdminProductsPage() {
-  await connection();
-  await requireAdmin();
-
   return (
     <>
       <h1 className="mb-4 text-2xl">المنتجات</h1>

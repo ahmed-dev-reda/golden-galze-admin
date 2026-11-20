@@ -34,4 +34,10 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-"# golden-galze-admin" 
+"# golden-galze-admin"
+
+## إيصالات التحويل
+
+تُعرض إيصالات InstaPay عبر Server Action بعد التحقق من جلسة الأدمن، وباستخدام جلسة Supabase الحالية وسياسات Storage الخاصة. لا يحتاج التطبيق إلى `SUPABASE_SERVICE_ROLE_KEY`.
+
+تُدار أرقام التواصل، وطرق الدفع وبيانات InstaPay، ورسوم ومناطق التوصيل، وإتاحة استقبال الطلبات من صفحة إعدادات المتجر. تُحفظ رسوم المناطق في إعدادات `store_settings` الحالية دون إنشاء جدول جديد.

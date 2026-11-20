@@ -157,14 +157,17 @@ export default function AddDonutDialog({
         if (!value) resetForm();
       }}
     >
-      <DialogTrigger asChild className="fixed left-10 bottom-10">
+      <DialogTrigger asChild className="fixed left-10 bottom-10 ">
         <Button>
           <Plus className="ml-2 h-4 w-4" />
           إضافة دونات جديدة
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-[350px]" dir="rtl">
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[400px]"
+        dir="rtl"
+      >
         <DialogHeader>
           <DialogTitle>إضافة دونات جديدة</DialogTitle>
           <DialogDescription>
@@ -190,10 +193,7 @@ export default function AddDonutDialog({
             role="status"
             className="flex min-h-64 flex-col items-center justify-center gap-3"
           >
-            <CheckCircle2
-              className="size-10 text-primary"
-              aria-hidden="true"
-            />
+            <CheckCircle2 className="size-10 text-primary" aria-hidden="true" />
             <p className="text-center text-sm font-medium">
               تمت إضافة الدونات بنجاح
             </p>
