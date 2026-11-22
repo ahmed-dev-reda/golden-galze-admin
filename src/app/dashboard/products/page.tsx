@@ -1,7 +1,6 @@
 import ProductsTable from "@/components/tables/products/products-table";
 import { Suspense } from "react";
-import { requireAdmin } from "@/lib/auth/admin";
-import { connection } from "next/server";
+
 import {
   Table,
   TableBody,
