@@ -1,4 +1,6 @@
 import ProductsTable from "@/components/tables/products/products-table";
+import { cairoBusinessDate } from "@/lib/business-date";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import {
@@ -16,9 +18,13 @@ export default function Products() {
 }
 
 async function AdminProductsPage() {
+  await connection();
   return (
     <>
-      <h1 className="mb-4 text-2xl">المنتجات</h1>
+      <h1 className="mb-1 text-2xl">المنتجات</h1>
+      <p className="mb-4 text-sm text-muted-foreground">
+        الكمية المتاحة ليوم {cairoBusinessDate()}. تغييرها لا يؤثر على حجوزات بكرة.
+      </p>
 
       <Suspense fallback={<ProductsTableSkeleton />}>
         <ProductsTable />

@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import ProductTableActions from "./product-table-actions";
+import { TodayStockEditor } from "./today-stock-editor";
 import AddDonutDialog from "@/components/forms/add-donut-dialog";
 import EditDonutForm from "@/components/forms/edit-donut-form";
 import { deleteDonut } from "@/app/dashboard/products/actions";
@@ -27,8 +28,10 @@ import type { Donut } from "./products-table";
 
 export default function ProductsTableClient({
   initialDonuts,
+  todayDate,
 }: {
   initialDonuts: Donut[];
+  todayDate: string;
 }) {
   const [donuts, setDonuts] = useState(initialDonuts);
   const [editingDonut, setEditingDonut] = useState<Donut | null>(null);
@@ -95,6 +98,7 @@ export default function ProductsTableClient({
               <TableHead className="text-right">السعر</TableHead>
               <TableHead className="text-right">الحالة</TableHead>
               <TableHead className="text-right">النوع</TableHead>
+              <TableHead className="text-right">الكمية المتاحة</TableHead>
               <TableHead className="text-left">الإجراءات</TableHead>
             </TableRow>
           </TableHeader>
@@ -137,6 +141,15 @@ export default function ProductsTableClient({
                     {donut.category}
                   </TableCell>
 
+                  <TableCell>
+                    <TodayStockEditor
+                      productId={donut.id}
+                      initialStock={donut.today_stock}
+                      todayStock={donut.today_stock}
+                      todayDate={todayDate}
+                    />
+                  </TableCell>
+
                   <TableCell className="text-left">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -156,7 +169,7 @@ export default function ProductsTableClient({
             ) : (
               <TableRow>
                 <TableCell
-                  colSpan={5}
+                  colSpan={7}
                   className="h-32 text-center text-muted-foreground"
                 >
                   لا توجد منتجات حتى الآن
@@ -167,7 +180,7 @@ export default function ProductsTableClient({
 
           <TableFooter>
             <TableRow>
-              <TableCell colSpan={5}>
+              <TableCell colSpan={7}>
                 إجمالي المنتجات: {donuts.length}
               </TableCell>
             </TableRow>

@@ -5,15 +5,12 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
 import { uploadDonutImage } from "@/lib/supabase/upload-image";
 import { isDonutCategory } from "@/lib/donut-categories";
+import { cairoBusinessDate } from "@/lib/business-date";
 import type { Donut } from "@/components/tables/products/products-table";
 
 type ProductActionResult = { error?: string };
-type CreateProductActionResult =
-  | { error: string }
-  | { product: Donut };
-type UpdateProductActionResult =
-  | { error: string }
-  | { product: Donut };
+type CreateProductActionResult = { error: string } | { product: Donut };
+type UpdateProductActionResult = { error: string } | { product: Donut };
 
 const invalidProductMessage = "يرجى التحقق من بيانات المنتج.";
 const saveProductErrorMessage = "تعذر حفظ المنتج، يرجى المحاولة مرة أخرى.";
@@ -26,9 +23,11 @@ function getString(formData: FormData, key: string) {
 function getProductValues(formData: FormData) {
   const name = getString(formData, "name")?.trim();
   const priceValue = getString(formData, "price");
+  const quantityValue = getString(formData, "quantity");
   const availabilityValue = getString(formData, "is_available");
   const category = getString(formData, "category");
   const price = Number(priceValue);
+  const quantity = Number(quantityValue);
 
   if (
     !name ||
@@ -36,6 +35,9 @@ function getProductValues(formData: FormData) {
     !priceValue ||
     !Number.isSafeInteger(price) ||
     price <= 0 ||
+    !quantityValue ||
+    !Number.isSafeInteger(quantity) ||
+    quantity <= 0 ||
     !category ||
     !isDonutCategory(category) ||
     (availabilityValue !== "true" && availabilityValue !== "false")
@@ -47,7 +49,7 @@ function getProductValues(formData: FormData) {
     name,
 
     price,
-
+    quantity,
     category,
     is_available: availabilityValue === "true",
   };
@@ -187,6 +189,47 @@ export async function updateDonut(
   updateTag("products");
   revalidatePath("/dashboard/products");
   return { product: updatedProduct };
+}
+
+export async function setDonutTodayStock(
+  productId: string,
+  quantity: number,
+): Promise<{ error?: string; todayStock?: number; stockDate?: string }> {
+  await requireAdmin();
+
+  if (
+    !productId ||
+    productId.length > 128 ||
+    !Number.isInteger(quantity) ||
+    quantity < 0 ||
+    quantity > 100000
+  ) {
+    return { error: "أدخل كمية صحيحة بين 0 و100000." };
+  }
+
+  const stockDate = cairoBusinessDate();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("donuts")
+    .update({ today_stock: quantity, stock_date: stockDate })
+    .eq("id", productId)
+    .select("today_stock, stock_date")
+    .maybeSingle();
+
+  if (error || !data) {
+    console.error("Unable to update today's stock.", error);
+    return { error: "تعذر حفظ الكمية، يرجى المحاولة مرة أخرى." };
+  }
+
+  updateTag("products");
+  revalidatePath("/dashboard/products");
+  revalidatePath("/");
+  revalidatePath("/filled-donuts");
+  revalidatePath("/mini-donuts");
+  return {
+    todayStock: Number(data.today_stock),
+    stockDate: String(data.stock_date),
+  };
 }
 
 export async function deleteDonut(
