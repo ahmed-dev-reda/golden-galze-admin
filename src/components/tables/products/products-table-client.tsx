@@ -28,10 +28,8 @@ import type { Donut } from "./products-table";
 
 export default function ProductsTableClient({
   initialDonuts,
-  todayDate,
 }: {
   initialDonuts: Donut[];
-  todayDate: string;
 }) {
   const [donuts, setDonuts] = useState(initialDonuts);
   const [editingDonut, setEditingDonut] = useState<Donut | null>(null);
@@ -145,8 +143,6 @@ export default function ProductsTableClient({
                     <TodayStockEditor
                       productId={donut.id}
                       initialStock={donut.today_stock}
-                      todayStock={donut.today_stock}
-                      todayDate={todayDate}
                     />
                   </TableCell>
 

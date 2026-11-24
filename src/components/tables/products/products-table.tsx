@@ -1,5 +1,4 @@
 import { connection } from "next/server";
-import { cairoBusinessDate } from "@/lib/business-date";
 import { getAdminProducts } from "@/lib/data/products";
 import ProductsTableClient from "./products-table-client";
 
@@ -20,10 +19,5 @@ export default async function ProductsTable() {
   await connection();
   const donuts = (await getAdminProducts()) as Donut[];
 
-  return (
-    <ProductsTableClient
-      initialDonuts={donuts}
-      todayDate={cairoBusinessDate()}
-    />
-  );
+  return <ProductsTableClient initialDonuts={donuts} />;
 }

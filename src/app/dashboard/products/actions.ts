@@ -5,7 +5,6 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
 import { uploadDonutImage } from "@/lib/supabase/upload-image";
 import { isDonutCategory } from "@/lib/donut-categories";
-import { cairoBusinessDate } from "@/lib/business-date";
 import type { Donut } from "@/components/tables/products/products-table";
 
 type ProductActionResult = { error?: string };
@@ -194,7 +193,7 @@ export async function updateDonut(
 export async function setDonutTodayStock(
   productId: string,
   quantity: number,
-): Promise<{ error?: string; todayStock?: number; stockDate?: string }> {
+): Promise<{ error?: string; todayStock?: number }> {
   await requireAdmin();
 
   if (
@@ -207,13 +206,12 @@ export async function setDonutTodayStock(
     return { error: "أدخل كمية صحيحة بين 0 و100000." };
   }
 
-  const stockDate = cairoBusinessDate();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("donuts")
-    .update({ today_stock: quantity, stock_date: stockDate })
+    .update({ today_stock: quantity })
     .eq("id", productId)
-    .select("today_stock, stock_date")
+    .select("today_stock")
     .maybeSingle();
 
   if (error || !data) {
@@ -226,10 +224,7 @@ export async function setDonutTodayStock(
   revalidatePath("/");
   revalidatePath("/filled-donuts");
   revalidatePath("/mini-donuts");
-  return {
-    todayStock: Number(data.today_stock),
-    stockDate: String(data.stock_date),
-  };
+  return { todayStock: Number(data.today_stock) };
 }
 
 export async function deleteDonut(

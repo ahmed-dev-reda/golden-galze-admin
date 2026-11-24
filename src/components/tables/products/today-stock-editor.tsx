@@ -11,13 +11,9 @@ import { Badge } from "@/components/ui/badge";
 export function TodayStockEditor({
   productId,
   initialStock,
-  todayStock,
-  todayDate,
 }: {
   productId: string;
   initialStock: number | null;
-  todayStock: number;
-  todayDate: string;
 }) {
   const router = useRouter();
   const [value, setValue] = useState(String(initialStock ?? 0));
@@ -25,8 +21,8 @@ export function TodayStockEditor({
   const [error, setError] = useState("");
   const [savedStock, setSavedStock] = useState(initialStock);
 
-  const isCurrent = todayStock > 0;
   const displayStock = savedStock ?? initialStock;
+  const soldOut = displayStock === null || displayStock <= 0;
 
   async function save() {
     if (pending) return;
@@ -51,7 +47,7 @@ export function TodayStockEditor({
   }
 
   return (
-    <div className="flex min-w-[190px] flex-col gap-1.5">
+    <div className="flex min-w-[150px] flex-col gap-1.5">
       <div className="flex items-center gap-2">
         <Input
           type="number"
@@ -72,13 +68,13 @@ export function TodayStockEditor({
           {pending ? <Loader2 className="size-4 animate-spin" /> : "حفظ"}
         </Button>
       </div>
-      {isCurrent && displayStock !== null && displayStock <= 0 && (
+      {soldOut && (
         <Badge variant="destructive" className="w-fit">
           نفدت الكمية
         </Badge>
       )}
       <span className="text-[11px] text-muted-foreground">
-        {isCurrent ? `مخزون ${todayDate}` : "لم يُحدد مخزون لهذا اليوم"}
+        {displayStock === null ? "لم تُحدد الكمية" : "كمية اليوم"}
       </span>
       {error && (
         <span role="alert" className="text-[11px] text-destructive">
