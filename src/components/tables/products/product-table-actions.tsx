@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { DropdownMenuContent, DropdownMenuItem } from "../../ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import {
   Dialog,
   DialogContent,
@@ -24,6 +25,7 @@ export default function ProductTableActions({
   onEditProduct: () => void;
 }) {
   const router = useRouter();
+  const { toast } = useToast();
   const [pending, setPending] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [error, setError] = useState("");
@@ -38,17 +40,19 @@ export default function ProductTableActions({
       const result = await onDeleteProduct(productId);
       if (result.error) {
         setError(result.error);
+        toast(result.error, "error");
         return;
       }
 
       setDeleteDialogOpen(false);
+      toast("تم حذف المنتج بنجاح.");
       router.refresh();
     } catch {
-      setError("تعذر حذف المنتج، يرجى المحاولة مرة أخرى.");
+      const message = "تعذر حذف المنتج، يرجى المحاولة مرة أخرى.";
+      setError(message);
+      toast(message, "error");
     } finally {
-      setTimeout(() => {
-        setPending(false);
-      }, 500);
+      setPending(false);
     }
   }
 

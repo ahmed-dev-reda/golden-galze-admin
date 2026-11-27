@@ -59,7 +59,7 @@ export default async function ClientsTable({
             </TableRow>
           ) : (
             displayedCustomers.map((customer) => {
-              const userOrders = orders.find(
+              const userOrders = orders.filter(
                 (order) => order.customer_id === customer.id,
               );
               return (

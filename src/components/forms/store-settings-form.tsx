@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
 import { saveStoreSettings } from "@/app/dashboard/settings/actions";
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -23,6 +24,7 @@ export default function StoreSettingsForm({
   initialSettings: StoreSettings;
 }) {
   const router = useRouter();
+  const { toast } = useToast();
   const [savedSettings, setSavedSettings] = useState(initialSettings);
   const [facebookUrl, setFacebookUrl] = useState(initialSettings.facebook_url);
   const [tiktokUrl, setTiktokUrl] = useState(initialSettings.tiktok_url);
@@ -64,7 +66,6 @@ export default function StoreSettingsForm({
   const [newArea, setNewArea] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const isDirty =
     facebookUrl.trim() !== savedSettings.facebook_url ||
     tiktokUrl.trim() !== savedSettings.tiktok_url ||
@@ -86,13 +87,6 @@ export default function StoreSettingsForm({
     deliveryAreas.some(
       (area) => deliveryFees[area] !== savedSettings.delivery_fees[area],
     );
-
-  useEffect(() => {
-    if (!success) return;
-
-    const timeoutId = window.setTimeout(() => setSuccess(""), 3000);
-    return () => window.clearTimeout(timeoutId);
-  }, [success]);
 
   function addArea() {
     const area = newArea.trim();
@@ -122,7 +116,6 @@ export default function StoreSettingsForm({
     setDeliveryFees((fees) => ({ ...fees, [area]: Number(deliveryFee) }));
     setNewArea("");
     setError("");
-    setSuccess("");
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -131,12 +124,12 @@ export default function StoreSettingsForm({
 
     setSaving(true);
     setError("");
-    setSuccess("");
 
     try {
       const result = await saveStoreSettings(new FormData(event.currentTarget));
       if (result.error) {
         setError(result.error);
+        toast(result.error, "error");
         return;
       }
 
@@ -178,11 +171,12 @@ export default function StoreSettingsForm({
       setDeliveryFee(String(updatedSettings.delivery_fee));
       setDeliveryAreas(updatedSettings.delivery_areas);
       setDeliveryFees(updatedSettings.delivery_fees);
-      setSuccess("تم حفظ إعدادات المتجر بنجاح.");
-
+      toast("تم حفظ إعدادات المتجر بنجاح.");
       router.refresh();
     } catch {
-      setError("تعذر حفظ إعدادات المتجر، يرجى المحاولة مرة أخرى.");
+      const message = "تعذر حفظ إعدادات المتجر، يرجى المحاولة مرة أخرى.";
+      setError(message);
+      toast(message, "error");
     } finally {
       setSaving(false);
     }
@@ -534,16 +528,6 @@ export default function StoreSettingsForm({
       <Button type="submit" disabled={saving || !isDirty}>
         {saving ? "جارٍ الحفظ..." : "حفظ الإعدادات"}
       </Button>
-      {success && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed end-4 bottom-4 z-50 flex items-center gap-2 rounded-lg border border-green-700/30 bg-background px-4 py-3 text-sm text-green-700 shadow-lg dark:text-green-500"
-        >
-          <CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />
-          {success}
-        </div>
-      )}
     </form>
   );
 }

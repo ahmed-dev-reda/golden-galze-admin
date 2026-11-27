@@ -5,10 +5,12 @@ export default function InfoCard({
   title,
   icon,
   value,
+  hint,
 }: {
   title: string;
   icon: LucideIcon;
-  value: number;
+  value: number | string;
+  hint?: string;
 }) {
   const Icon = icon;
   return (
@@ -23,6 +25,11 @@ export default function InfoCard({
       </CardHeader>
       <CardDescription className="font-bold text-black dark:text-white text-xl pr-4">
         {value}
+        {hint && (
+          <span className="mr-2 block text-xs font-normal text-muted-foreground">
+            {hint}
+          </span>
+        )}
       </CardDescription>
     </Card>
   );

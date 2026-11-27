@@ -2,10 +2,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+
+import { getAdminOrderDetails } from "@/lib/data/orders";
 import {
-  getAdminOrderDetails,
-  getAdminOrderProductNames,
-} from "@/lib/data/orders";
+  formatCurrency,
+  formatOrderDate,
+} from "@/lib/order-format";
+import {
+  OrderStatusBadge,
+  OrderTypeBadge,
+  PaymentStatusBadge,
+} from "@/components/dashboard/order-badges";
+import { OrderStatusControl } from "@/components/dashboard/order-status-control";
+import { PaymentProofButton } from "@/components/dashboard/payment-proof-button";
+import { PaymentVerifyButton } from "@/components/dashboard/payment-verify-button";
 
 const orderIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,20 +43,7 @@ async function OrderDetails({ id }: { id: string }) {
 
   const details = await getAdminOrderDetails(id);
   if (!details) notFound();
-
-  const { order, items } = details;
-  const productIds = items
-    .map((item: Record<string, unknown>) =>
-      typeof item.product_id === "string"
-        ? item.product_id
-        : typeof item.donut_id === "string"
-          ? item.donut_id
-          : null,
-    )
-    .filter((value): value is string => value !== null);
-  const names = await getAdminOrderProductNames(productIds);
-
-  const orderType = order.order_type === "preorder" ? "حجز لبكرة" : "دوناتس النهاردة";
+  const { order } = details;
 
   return (
     <main className="space-y-5" dir="rtl">
@@ -65,87 +62,130 @@ async function OrderDetails({ id }: { id: string }) {
         </Link>
       </div>
 
-      <section className="rounded-lg border p-4 sm:p-5">
-        <h2 className="mb-4 text-lg font-semibold">بيانات الطلب</h2>
-        <dl className="grid gap-4 sm:grid-cols-2">
+      <section className="rounded-xl border bg-card p-4 sm:p-5">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <OrderTypeBadge type={order.orderType} isLegacy={order.isLegacy} />
+          <OrderStatusBadge status={order.status} />
+          <PaymentStatusBadge
+            method={order.paymentMethod}
+            status={order.paymentStatus}
+          />
+        </div>
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Detail label="اسم العميل" value={order.customerName} />
+          <Detail label="رقم الهاتف" value={order.customerPhone} dir="ltr" />
+          <Detail label="العنوان" value={order.address} />
+          <Detail label="نوع الطلب" value={
+            order.orderType === "preorder"
+              ? "حجز لبكرة"
+              : order.orderType === "today"
+                ? "دوناتس النهاردة"
+                : "قديم / غير مصنف"
+          } />
+          <Detail
+            label="تاريخ التجهيز"
+            value={order.fulfillmentDate ?? "غير محدد (طلب قديم)"}
+            dir="ltr"
+          />
+          <Detail label="تاريخ إنشاء الطلب" value={formatOrderDate(order.createdAt)} />
+          <Detail label="إجمالي الطلب" value={formatCurrency(order.total)} />
+          <Detail label="ملاحظات" value={order.notes} />
           <div>
-            <dt className="text-xs font-semibold text-muted-foreground">نوع الطلب</dt>
-            <dd className="mt-1 text-sm font-semibold">{orderType}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold text-muted-foreground">تاريخ الاستلام</dt>
-            <dd dir="ltr" className="mt-1 text-left text-sm">
-              {order.fulfillment_date ?? "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold text-muted-foreground">تاريخ الطلب</dt>
+            <dt className="text-xs font-semibold text-muted-foreground">إيصال التحويل</dt>
             <dd className="mt-1 text-sm">
-              {new Date(order.created_at).toLocaleString("ar-EG")}
+              {order.paymentMethod === "instapay" && order.hasProof ? (
+                <PaymentProofButton orderId={order.id} />
+              ) : (
+                "لا يوجد"
+              )}
             </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold text-muted-foreground">الإجمالي</dt>
-            <dd className="mt-1 text-sm">
-              {new Intl.NumberFormat("ar-EG", {
-                style: "currency",
-                currency: "EGP",
-              }).format(Number(order.total ?? 0))}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold text-muted-foreground">العنوان</dt>
-            <dd className="mt-1 text-sm leading-7">{order.address ?? "—"}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold text-muted-foreground">ملاحظات</dt>
-            <dd className="mt-1 text-sm leading-7">{order.notes ?? "—"}</dd>
           </div>
         </dl>
+        <div className="mt-5 grid gap-4 border-t pt-4 sm:grid-cols-2">
+          <div>
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">
+              تأكيد الدفع
+            </p>
+            <PaymentVerifyButton
+              orderId={order.id}
+              method={order.paymentMethod}
+              hasProof={order.hasProof}
+              status={order.paymentStatus}
+            />
+            {order.paymentMethod !== "instapay" && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                الدفع عند الاستلام لا يحتاج تحققًا من إيصال.
+              </p>
+            )}
+            {order.paymentMethod === "instapay" && !order.hasProof && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                الزر متاح بعد رفع العميل لإثبات التحويل.
+              </p>
+            )}
+          </div>
+          <div>
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">
+              تغيير حالة الطلب
+            </p>
+            <div className="max-w-sm">
+              <OrderStatusControl orderId={order.id} status={order.status} />
+            </div>
+          </div>
+        </div>
       </section>
 
-      <section className="rounded-lg border p-4 sm:p-5">
+      <section className="rounded-xl border bg-card p-4 sm:p-5">
         <h2 className="mb-3 text-lg font-semibold">المنتجات والكميات</h2>
-        {items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">لا توجد منتجات مسجلة لهذا الطلب.</p>
+        {order.items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            لا توجد منتجات مسجلة لهذا الطلب.
+          </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-sm">
+            <table className="w-full min-w-[420px] text-right text-sm">
               <thead className="bg-muted/50">
                 <tr>
                   <th className="p-2 font-semibold">المنتج</th>
                   <th className="p-2 font-semibold">الكمية</th>
                   <th className="p-2 font-semibold">سعر القطعة</th>
+                  <th className="p-2 font-semibold">الإجمالي</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((item: Record<string, unknown>, index: number) => {
-                  const productId =
-                    typeof item.product_id === "string"
-                      ? item.product_id
-                      : typeof item.donut_id === "string"
-                        ? item.donut_id
-                        : "";
-                  return (
-                    <tr className="border-t" key={`${productId}-${index}`}>
-                      <td className="p-2">
-                        {names.get(productId) ?? "منتج محذوف"}
-                      </td>
-                      <td className="p-2">{String(item.quantity ?? "—")}</td>
-                      <td className="p-2">
-                        {new Intl.NumberFormat("ar-EG", {
-                          style: "currency",
-                          currency: "EGP",
-                        }).format(Number(item.unit_price ?? 0))}
-                      </td>
-                    </tr>
-                  );
-                })}
+                {order.items.map((item, index) => (
+                  <tr className="border-t" key={`${item.name}-${index}`}>
+                    <td className="p-2">{item.name}</td>
+                    <td className="p-2">{item.quantity}</td>
+                    <td className="p-2">{formatCurrency(item.unitPrice)}</td>
+                    <td className="p-2">
+                      {formatCurrency(item.unitPrice * item.quantity)}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         )}
       </section>
     </main>
+  );
+}
+
+function Detail({
+  label,
+  value,
+  dir,
+}: {
+  label: string;
+  value: string;
+  dir?: "ltr";
+}) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
+      <dd dir={dir} className={`mt-1 text-sm ${dir === "ltr" ? "text-left" : ""}`}>
+        {value || "—"}
+      </dd>
+    </div>
   );
 }

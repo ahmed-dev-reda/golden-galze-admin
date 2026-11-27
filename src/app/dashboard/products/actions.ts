@@ -19,24 +19,41 @@ function getString(formData: FormData, key: string) {
   return typeof value === "string" ? value : null;
 }
 
+function parsePrice(value: string | null): number | null {
+  if (!value || !/^\d{1,8}(?:\.\d{1,2})?$/.test(value)) return null;
+  const price = Number(value);
+  return Number.isFinite(price) && price > 0 ? price : null;
+}
+
+/**
+ * `quantity` was a legacy column and does not exist in the live donuts table.
+ * Today's quantity lives in `today_stock`; an empty field means "not set".
+ */
 function getProductValues(formData: FormData) {
   const name = getString(formData, "name")?.trim();
-  const priceValue = getString(formData, "price");
-  const quantityValue = getString(formData, "quantity");
+  const price = parsePrice(getString(formData, "price"));
   const availabilityValue = getString(formData, "is_available");
   const category = getString(formData, "category");
-  const price = Number(priceValue);
-  const quantity = Number(quantityValue);
+  const stockValue = getString(formData, "today_stock");
+
+  let todayStock: number | null = null;
+  if (stockValue && stockValue.trim() !== "") {
+    const parsed = Number(stockValue);
+    if (
+      !Number.isFinite(parsed) ||
+      parsed < 0 ||
+      parsed > 100000 ||
+      !/^\d{1,6}(?:\.\d{1,2})?$/.test(stockValue.trim())
+    ) {
+      return null;
+    }
+    todayStock = Math.round(parsed * 100) / 100;
+  }
 
   if (
     !name ||
     name.length > 100 ||
-    !priceValue ||
-    !Number.isSafeInteger(price) ||
-    price <= 0 ||
-    !quantityValue ||
-    !Number.isSafeInteger(quantity) ||
-    quantity <= 0 ||
+    price === null ||
     !category ||
     !isDonutCategory(category) ||
     (availabilityValue !== "true" && availabilityValue !== "false")
@@ -46,11 +63,10 @@ function getProductValues(formData: FormData) {
 
   return {
     name,
-
     price,
-    quantity,
     category,
     is_available: availabilityValue === "true",
+    today_stock: todayStock,
   };
 }
 
@@ -190,26 +206,47 @@ export async function updateDonut(
   return { product: updatedProduct };
 }
 
+/**
+ * today_stock is a numeric column, so fractional values are valid and zero is
+ * allowed. There is no stock_date column in the live database; the effective
+ * date is the server's Cairo business date and is deliberately not written.
+ */
+function parseTodayStock(quantity: number): number | null {
+  if (
+    typeof quantity !== "number" ||
+    !Number.isFinite(quantity) ||
+    quantity < 0 ||
+    quantity > 100000
+  ) {
+    return null;
+  }
+  return Math.round(quantity * 100) / 100;
+}
+
+function revalidateStockViews() {
+  updateTag("products");
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/products");
+  revalidatePath("/");
+  revalidatePath("/filled-donuts");
+  revalidatePath("/mini-donuts");
+}
+
 export async function setDonutTodayStock(
   productId: string,
   quantity: number,
 ): Promise<{ error?: string; todayStock?: number }> {
   await requireAdmin();
 
-  if (
-    !productId ||
-    productId.length > 128 ||
-    !Number.isInteger(quantity) ||
-    quantity < 0 ||
-    quantity > 100000
-  ) {
-    return { error: "أدخل كمية صحيحة بين 0 و100000." };
+  const stock = parseTodayStock(quantity);
+  if (!productId || productId.length > 128 || stock === null) {
+    return { error: "أدخل كمية بين 0 و100000 (الصفر مسموح)." };
   }
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("donuts")
-    .update({ today_stock: quantity })
+    .update({ today_stock: stock })
     .eq("id", productId)
     .select("today_stock")
     .maybeSingle();
@@ -219,12 +256,35 @@ export async function setDonutTodayStock(
     return { error: "تعذر حفظ الكمية، يرجى المحاولة مرة أخرى." };
   }
 
-  updateTag("products");
-  revalidatePath("/dashboard/products");
-  revalidatePath("/");
-  revalidatePath("/filled-donuts");
-  revalidatePath("/mini-donuts");
+  revalidateStockViews();
   return { todayStock: Number(data.today_stock) };
+}
+
+/** Set the same live quantity for every product in a single update. */
+export async function setAllDonutsTodayStock(
+  quantity: number,
+): Promise<{ error?: string; updated?: number }> {
+  await requireAdmin();
+
+  const stock = parseTodayStock(quantity);
+  if (stock === null) {
+    return { error: "أدخل كمية بين 0 و100000 (الصفر مسموح)." };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("donuts")
+    .update({ today_stock: stock })
+    .not("id", "is", null)
+    .select("id");
+
+  if (error) {
+    console.error("Unable to update all products' today stock.", error);
+    return { error: "تعذر تحديث مخزون المنتجات، يرجى المحاولة مرة أخرى." };
+  }
+
+  revalidateStockViews();
+  return { updated: data?.length ?? 0 };
 }
 
 export async function deleteDonut(

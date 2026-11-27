@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { createDonut } from "@/app/dashboard/products/actions";
+import { useToast } from "@/components/ui/toast";
 import type { Donut } from "@/components/tables/products/products-table";
 
 import {
@@ -35,6 +36,7 @@ import { CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react";
 type DonutForm = {
   name: string;
   price: string;
+  todayStock: string;
   image: File | null;
   is_available: boolean;
   category: DonutCategory | "";
@@ -43,6 +45,7 @@ type DonutForm = {
 const initialForm: DonutForm = {
   name: "",
   price: "",
+  todayStock: "",
   image: null as File | null,
   is_available: true,
   category: "",
@@ -53,6 +56,7 @@ export default function AddDonutDialog({
 }: {
   onCreated: (product: Donut) => void;
 }) {
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(false);
@@ -110,8 +114,21 @@ export default function AddDonutDialog({
       return;
     }
 
-    if (!form.price || !Number.isInteger(price) || price <= 0) {
-      setError("السعر يجب أن يكون رقمًا صحيحًا أكبر من صفر");
+    if (
+      !form.price ||
+      !/^\d{1,8}(?:\.\d{1,2})?$/.test(form.price.trim()) ||
+      price <= 0
+    ) {
+      setError("السعر يجب أن يكون رقمًا أكبر من صفر بحد أقصى منزلتين عشريتين.");
+      return;
+    }
+
+    if (
+      form.todayStock.trim() !== "" &&
+      (!/^\d{1,6}(?:\.\d{1,2})?$/.test(form.todayStock.trim()) ||
+        Number(form.todayStock) > 100000)
+    ) {
+      setError("كمية اليوم يجب أن تكون رقمًا غير سالب وبحد أقصى 100000.");
       return;
     }
 
@@ -126,7 +143,7 @@ export default function AddDonutDialog({
       const formData = new FormData();
       formData.set("name", form.name.trim());
       formData.set("price", String(price));
-
+      formData.set("today_stock", form.todayStock.trim());
       formData.set("is_available", String(form.is_available));
       formData.set("category", form.category);
       if (form.image) {
@@ -136,13 +153,17 @@ export default function AddDonutDialog({
       const result = await createDonut(formData);
       if ("error" in result) {
         setError(result.error);
+        toast(result.error, "error");
         return;
       }
 
       onCreated(result.product);
       setSuccess(true);
+      toast("تمت إضافة الدونات بنجاح.");
     } catch {
-      setError("حدث خطأ أثناء إضافة الدونات");
+      const message = "حدث خطأ أثناء إضافة الدونات";
+      setError(message);
+      toast(message, "error");
     } finally {
       setLoading(false);
     }
@@ -217,14 +238,31 @@ export default function AddDonutDialog({
                 <Input
                   id="donut-price"
                   type="number"
-                  min="1"
-                  step="1"
+                  min="0.01"
+                  step="0.01"
                   value={form.price}
                   onChange={(e) => updateForm("price", e.target.value)}
                   placeholder="50"
                   required
                 />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="donut-stock">مخزون اليوم (اختياري)</Label>
+              <Input
+                id="donut-stock"
+                type="number"
+                min="0"
+                step="any"
+                inputMode="decimal"
+                value={form.todayStock}
+                onChange={(e) => updateForm("todayStock", e.target.value)}
+                placeholder="اتركه فارغًا إذا لم يُحدد"
+              />
+              <p className="text-xs text-muted-foreground">
+                الصفر مسموح. يمكنك تعديل الكمية لاحقًا من جدول المنتجات.
+              </p>
             </div>
 
             <div className="space-y-2">
@@ -268,6 +306,7 @@ export default function AddDonutDialog({
 
               {preview && (
                 <div className="relative mt-3 w-full ">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={preview}
                     alt="معاينة صورة الدونات"

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Ban, Check, Loader2 } from "lucide-react";
 import { setCustomerBlocked } from "@/app/dashboard/clients/actions";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import {
   Sheet,
   SheetContent,
@@ -20,6 +21,7 @@ export default function ClientsTableActions({
   customer: Customer;
 }) {
   const router = useRouter();
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -37,13 +39,21 @@ export default function ClientsTableActions({
       );
       if (result.error) {
         setError(result.error);
+        toast(result.error, "error");
         return;
       }
 
       setOpen(false);
+      toast(
+        customer.is_blocked
+          ? "تم إلغاء حظر العميل بنجاح."
+          : "تم حظر العميل بنجاح.",
+      );
       router.refresh();
     } catch {
-      setError("تعذر تحديث حالة العميل، يرجى المحاولة مرة أخرى.");
+      const message = "تعذر تحديث حالة العميل، يرجى المحاولة مرة أخرى.";
+      setError(message);
+      toast(message, "error");
     } finally {
       setPending(false);
     }

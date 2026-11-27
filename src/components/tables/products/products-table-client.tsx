@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import ProductTableActions from "./product-table-actions";
 import { TodayStockEditor } from "./today-stock-editor";
+import { BulkTodayStockForm } from "./bulk-today-stock-form";
 import AddDonutDialog from "@/components/forms/add-donut-dialog";
 import EditDonutForm from "@/components/forms/edit-donut-form";
 import { deleteDonut } from "@/app/dashboard/products/actions";
@@ -28,8 +29,10 @@ import type { Donut } from "./products-table";
 
 export default function ProductsTableClient({
   initialDonuts,
+  businessDate,
 }: {
   initialDonuts: Donut[];
+  businessDate: string;
 }) {
   const [donuts, setDonuts] = useState(initialDonuts);
   const [editingDonut, setEditingDonut] = useState<Donut | null>(null);
@@ -86,6 +89,15 @@ export default function ProductsTableClient({
 
   return (
     <>
+      <BulkTodayStockForm
+        productCount={donuts.length}
+        businessDate={businessDate}
+        onUpdated={(stock) =>
+          setDonuts((current) =>
+            current.map((donut) => ({ ...donut, today_stock: stock })),
+          )
+        }
+      />
       <div className="rounded-xl border overflow-x-auto">
         <Table className="min-w-md">
           <TableHeader>
@@ -96,7 +108,7 @@ export default function ProductsTableClient({
               <TableHead className="text-right">السعر</TableHead>
               <TableHead className="text-right">الحالة</TableHead>
               <TableHead className="text-right">النوع</TableHead>
-              <TableHead className="text-right">الكمية المتاحة</TableHead>
+              <TableHead className="text-right">مخزون اليوم</TableHead>
               <TableHead className="text-left">الإجراءات</TableHead>
             </TableRow>
           </TableHeader>
@@ -141,8 +153,11 @@ export default function ProductsTableClient({
 
                   <TableCell>
                     <TodayStockEditor
+                      key={`${donut.id}-${String(donut.today_stock)}`}
                       productId={donut.id}
                       initialStock={donut.today_stock}
+                      soldToday={donut.soldToday ?? 0}
+                      businessDate={businessDate}
                     />
                   </TableCell>
 

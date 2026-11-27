@@ -2,6 +2,9 @@ import "server-only";
 
 import { requireAdmin } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
+import { cairoBusinessDate } from "@/lib/business-date";
+import { getOrderItemsForOrders } from "@/lib/data/orders";
+import { fulfillmentDateOf } from "@/lib/order-format";
 
 // Keep these authenticated reads uncached until public product RLS access is verified.
 export async function getAdminProducts() {
@@ -24,4 +27,45 @@ export async function getAdminProduct(id: string) {
 
   if (error) throw error;
   return data;
+}
+
+/** Products with today's sold quantities, so edits are never misleading. */
+export async function getAdminProductsWithTodaySales() {
+  await requireAdmin();
+  const supabase = await createClient();
+  const businessDate = cairoBusinessDate();
+
+  const [productsResult, ordersResult] = await Promise.all([
+    supabase.from("donuts").select("*").order("created_at", { ascending: false }),
+    supabase.from("orders").select("*").limit(1000),
+  ]);
+  if (productsResult.error) throw productsResult.error;
+  if (ordersResult.error) throw ordersResult.error;
+
+  const todayOrderIds = (ordersResult.data ?? [])
+    .filter(
+      (order) =>
+        fulfillmentDateOf(order as Record<string, unknown>) === businessDate,
+    )
+    .map((order) => order.id)
+    .filter((id): id is string => typeof id === "string");
+
+  const itemsByOrder = await getOrderItemsForOrders(supabase, todayOrderIds);
+  const soldByProduct = new Map<string, number>();
+  for (const items of itemsByOrder.values()) {
+    for (const item of items) {
+      soldByProduct.set(
+        item.name,
+        (soldByProduct.get(item.name) ?? 0) + item.quantity,
+      );
+    }
+  }
+
+  return {
+    businessDate,
+    products: (productsResult.data ?? []).map((donut) => ({
+      ...donut,
+      soldToday: soldByProduct.get(donut.id) ?? 0,
+    })),
+  };
 }

@@ -4,34 +4,29 @@ import { useState } from "react";
 import { blockCustomerByPhone } from "@/app/dashboard/clients/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 
 export default function BlockCustomerByPhoneForm() {
+  const { toast } = useToast();
   const [phone, setPhone] = useState("");
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{
-    error?: string;
-    success?: string;
-  }>({});
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
 
     setPending(true);
-    setMessage({});
     try {
       const result = await blockCustomerByPhone(phone);
       if (result.error) {
-        setMessage({ error: result.error });
+        toast(result.error, "error");
         return;
       }
 
       setPhone("");
-      setMessage({ success: "تم حظر العميل بنجاح." });
+      toast("تم حظر العميل بنجاح.");
     } catch {
-      setMessage({
-        error: "تعذر حظر العميل، يرجى المحاولة مرة أخرى.",
-      });
+      toast("تعذر حظر العميل، يرجى المحاولة مرة أخرى.", "error");
     } finally {
       setPending(false);
     }
@@ -60,16 +55,6 @@ export default function BlockCustomerByPhoneForm() {
           {pending ? "جارٍ الحظر..." : "حظر العميل"}
         </Button>
       </div>
-      {message.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {message.error}
-        </p>
-      )}
-      {message.success && (
-        <p role="status" className="text-sm text-green-700 dark:text-green-500">
-          {message.success}
-        </p>
-      )}
     </form>
   );
 }

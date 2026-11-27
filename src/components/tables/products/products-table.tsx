@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { getAdminProducts } from "@/lib/data/products";
+import { getAdminProductsWithTodaySales } from "@/lib/data/products";
 import ProductsTableClient from "./products-table-client";
 
 export type Donut = {
@@ -10,14 +10,19 @@ export type Donut = {
   image_url: string | null;
   is_available: boolean;
   created_at: string;
-  quantity: number;
   category: string;
   today_stock: number | null;
+  soldToday?: number;
 };
 
 export default async function ProductsTable() {
   await connection();
-  const donuts = (await getAdminProducts()) as Donut[];
+  const { products, businessDate } = await getAdminProductsWithTodaySales();
 
-  return <ProductsTableClient initialDonuts={donuts} />;
+  return (
+    <ProductsTableClient
+      initialDonuts={products as Donut[]}
+      businessDate={businessDate}
+    />
+  );
 }

@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Trash2, X } from "lucide-react";
+import { ArrowRight, Trash2 } from "lucide-react";
 
 import { updateDonut } from "@/app/dashboard/products/actions";
+import { useToast } from "@/components/ui/toast";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +45,7 @@ export default function EditDonutForm({
   onUpdated,
 }: Props) {
   const router = useRouter();
+  const { toast } = useToast();
 
   const [open, setOpen] = useState(mode === "modal");
   const [loading, setLoading] = useState(false);
@@ -53,6 +55,10 @@ export default function EditDonutForm({
     name: donut.name ?? "",
 
     price: String(donut.price ?? ""),
+    todayStock:
+      donut.today_stock === null || donut.today_stock === undefined
+        ? ""
+        : String(donut.today_stock),
 
     image: null as File | null,
     image_url: donut.image_url,
@@ -86,7 +92,10 @@ export default function EditDonutForm({
     setForm({
       name: donut.name ?? "",
       price: String(donut.price ?? ""),
-
+      todayStock:
+        donut.today_stock === null || donut.today_stock === undefined
+          ? ""
+          : String(donut.today_stock),
       image: null,
       image_url: donut.image_url,
       is_available: donut.is_available,
@@ -118,8 +127,17 @@ export default function EditDonutForm({
       return;
     }
 
-    if (!form.price || !Number.isInteger(price) || price <= 0) {
-      setError("السعر يجب أن يكون رقمًا صحيحًا أكبر من صفر");
+    if (!form.price || !/^\d{1,8}(?:\.\d{1,2})?$/.test(form.price.trim()) || price <= 0) {
+      setError("السعر يجب أن يكون رقمًا أكبر من صفر بحد أقصى منزلتين عشريتين.");
+      return;
+    }
+
+    if (
+      form.todayStock.trim() !== "" &&
+      (!/^\d{1,6}(?:\.\d{1,2})?$/.test(form.todayStock.trim()) ||
+        Number(form.todayStock) > 100000)
+    ) {
+      setError("كمية اليوم يجب أن تكون رقمًا غير سالب وبحد أقصى 100000.");
       return;
     }
 
@@ -135,6 +153,7 @@ export default function EditDonutForm({
       formData.set("id", donut.id);
       formData.set("name", form.name.trim());
       formData.set("price", String(price));
+      formData.set("today_stock", form.todayStock.trim());
       formData.set("is_available", String(form.is_available));
       formData.set("category", form.category);
       formData.set("remove_image", String(form.image_url === null));
@@ -145,9 +164,11 @@ export default function EditDonutForm({
       const result = await updateDonut(formData);
       if ("error" in result) {
         setError(result.error);
+        toast(result.error, "error");
         return;
       }
 
+      toast("تم حفظ بيانات الدونات بنجاح.");
       if (mode === "modal") {
         onUpdated?.(result.product);
         onClose?.();
@@ -155,7 +176,9 @@ export default function EditDonutForm({
         router.push("/dashboard/products");
       }
     } catch {
-      setError("حدث خطأ أثناء تعديل الدونات");
+      const message = "حدث خطأ أثناء تعديل الدونات";
+      setError(message);
+      toast(message, "error");
     } finally {
       setLoading(false);
     }
@@ -179,12 +202,29 @@ export default function EditDonutForm({
         <Label>السعر</Label>
         <Input
           type="number"
-          min="1"
-          step="1"
+          min="0.01"
+          step="0.01"
           value={form.price}
           onChange={(e) => updateForm("price", e.target.value)}
           required
         />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="edit-donut-stock">مخزون اليوم</Label>
+        <Input
+          id="edit-donut-stock"
+          type="number"
+          min="0"
+          step="any"
+          inputMode="decimal"
+          value={form.todayStock}
+          onChange={(e) => updateForm("todayStock", e.target.value)}
+          placeholder="اتركه فارغًا إذا لم يُحدد"
+        />
+        <p className="text-xs text-muted-foreground">
+          الصفر مسموح. القيمة الفارغة تعني أنه لم يُحدد مخزون لهذا اليوم.
+        </p>
       </div>
 
       <div className="space-y-2">
@@ -213,6 +253,7 @@ export default function EditDonutForm({
 
         {imagePreview && (
           <div className="relative w-full">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={imagePreview}
               alt={form.name}
