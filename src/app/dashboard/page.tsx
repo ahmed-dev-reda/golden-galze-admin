@@ -30,7 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { OrderTypeBadge } from "@/components/dashboard/order-badges";
+import { OrderDateGroupBadge } from "@/components/dashboard/order-badges";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getAdminDashboardData } from "@/lib/data/orders";
 import { formatCurrency, formatOrderDate } from "@/lib/order-format";
@@ -60,10 +60,10 @@ async function AdminDashboard() {
 
       <section aria-label="مؤشرات اليوم" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <InfoCard
-          title="مبيعات اليوم"
+          title="قيمة طلبات اليوم"
           icon={DollarSign}
           value={formatCurrency(data.todaySales)}
-          hint="طلبات اليوم غير الملغاة"
+          hint="إجمالي total لطلبات dilver_at = اليوم"
         />
         <InfoCard
           title="طلبات اليوم"
@@ -89,10 +89,10 @@ async function AdminDashboard() {
           icon={CheckCircle2}
         />
         <MiniStat
-          title="الإيرادات المسجلة"
+          title="إجمالي قيمة الطلبات"
           value={formatCurrency(data.totalRevenue)}
           icon={Wallet}
-          hint="بدون حجوزات الغد"
+          hint="مجموع total لكل الطلبات المسجلة"
         />
         <MiniStat
           title="نفد مخزونها اليوم"
@@ -188,7 +188,7 @@ async function AdminDashboard() {
             <CardHeader className="pb-3">
               <CardTitle className="text-base">حجوزات الغد</CardTitle>
               <CardDescription>
-                موعد التجهيز <span dir="ltr">{data.tomorrowDate}</span> — غير محسوبة ضمن مبيعات اليوم.
+                موعد التسليم <span dir="ltr">{data.tomorrowDate}</span> — غير محسوبة ضمن مبيعات اليوم.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -254,11 +254,11 @@ function OrderList({
                 {order.id.slice(0, 8)}
               </Link>
               <span className="text-sm font-medium">{order.customerName}</span>
-              <OrderTypeBadge type={order.orderType} isLegacy={order.isLegacy} />
+              <OrderDateGroupBadge group={order.dateGroup} />
             </div>
             <p className="text-xs text-muted-foreground">
               {formatOrderDate(order.createdAt)}
-              {showFulfillment && ` · التجهيز: ${order.fulfillmentDate ?? "—"}`}
+              {showFulfillment && ` · التسليم: ${order.deliveryDate ?? "—"}`}
             </p>
           </div>
           <span className="text-sm font-semibold">{formatCurrency(order.total)}</span>

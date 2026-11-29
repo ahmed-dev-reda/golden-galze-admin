@@ -12,8 +12,8 @@ import {
   type OrdersQuery,
 } from "@/lib/data/orders";
 import {
-  ORDER_STATUS_LABELS,
-  ORDER_STATUSES,
+  ORDER_STATUS_OPTIONS,
+  statusLabel,
   PAYMENT_METHOD_LABELS,
 } from "@/lib/order-format";
 
@@ -24,12 +24,17 @@ type SearchParams = {
   paymentMethod?: string;
   todayPage?: string;
   tomorrowPage?: string;
-  laterPage?: string;
+  thirdPage?: string;
   oldPage?: string;
 };
 
 function parseFilter(value: string | undefined): OrderFilter {
-  return value === "today" || value === "preorder" ? value : "all";
+  return value === "today" ||
+    value === "tomorrow" ||
+    value === "third" ||
+    value === "old"
+    ? value
+    : "all";
 }
 
 function positiveInt(value: string | undefined) {
@@ -62,19 +67,20 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
   const pages = {
     today: positiveInt(params.todayPage),
     tomorrow: positiveInt(params.tomorrowPage),
-    later: positiveInt(params.laterPage),
+    third: positiveInt(params.thirdPage),
     old: positiveInt(params.oldPage),
   };
   const data = await getOrdersTableData(query, pages);
 
   function pageHref(
-    key: "todayPage" | "tomorrowPage" | "laterPage" | "oldPage",
+    key: "todayPage" | "tomorrowPage" | "thirdPage" | "oldPage",
     page: number,
   ) {
     return buildOrdersUrl({ ...params, ...query, [key]: page });
   }
 
-  const totalPages = (total: number) => Math.max(1, Math.ceil(total / data.pageSize));
+  const totalPages = (total: number) =>
+    Math.max(1, Math.ceil(total / data.pageSize));
 
   return (
     <main className="space-y-5" dir="rtl">
@@ -82,7 +88,6 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
         <h1 className="text-2xl font-bold">الطلبات</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           طلبات التوصيل اليوم والحجوزات القادمة — تاريخ العمل{" "}
-          <span dir="ltr">{data.businessDate}</span> (القاهرة)
         </p>
       </div>
 
@@ -107,7 +112,9 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
         >
           <option value="all">كل الأنواع</option>
           <option value="today">دوناتس النهاردة</option>
-          <option value="preorder">الحجوزات القادمة</option>
+          <option value="tomorrow">حجوزات بكرة</option>
+          <option value="third">اليوم التالت</option>
+          <option value="old">قدمية / غير مصنفة</option>
         </select>
         <select
           name="status"
@@ -116,9 +123,15 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
           className="h-9 rounded-md border border-input bg-background px-3 text-sm"
         >
           <option value="">كل الحالات</option>
-          {ORDER_STATUSES.map((status) => (
+          {Array.from(
+            new Set(
+              [...ORDER_STATUS_OPTIONS, query.status].filter(
+                (status): status is string => Boolean(status),
+              ),
+            ),
+          ).map((status) => (
             <option key={status} value={status}>
-              {ORDER_STATUS_LABELS[status]}
+              {statusLabel(status)}
             </option>
           ))}
         </select>
@@ -147,60 +160,60 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
       </form>
 
       <OrdersTable
-        title="طلبات تسليم النهاردة"
-        description="مرتبة من الأحدث إلى الأقدم. الطلبات بدون تاريخ تجهيز لا تظهر هنا."
+        title="طلبات النهاردة"
         rows={data.today}
         total={data.todayTotal}
         page={pages.today}
         totalPages={totalPages(data.todayTotal)}
-        prevHref={pages.today > 1 ? pageHref("todayPage", pages.today - 1) : null}
+        prevHref={
+          pages.today > 1 ? pageHref("todayPage", pages.today - 1) : null
+        }
         nextHref={
           pages.today < totalPages(data.todayTotal)
             ? pageHref("todayPage", pages.today + 1)
             : null
         }
-        emptyMessage="لا توجد طلبات تسليم اليوم."
+        emptyMessage="مفيش طلبات النهاردة."
       />
 
       <OrdersTable
         title="حجوزات الغد"
-        description={`تاريخ التجهيز ${data.tomorrowDate} — مرتبة من الأحدث إلى الأقدم.`}
         rows={data.tomorrow}
         total={data.tomorrowTotal}
         page={pages.tomorrow}
         totalPages={totalPages(data.tomorrowTotal)}
         prevHref={
-          pages.tomorrow > 1 ? pageHref("tomorrowPage", pages.tomorrow - 1) : null
+          pages.tomorrow > 1
+            ? pageHref("tomorrowPage", pages.tomorrow - 1)
+            : null
         }
         nextHref={
           pages.tomorrow < totalPages(data.tomorrowTotal)
             ? pageHref("tomorrowPage", pages.tomorrow + 1)
             : null
         }
-        emptyMessage="لا توجد حجوزات للغد."
+        emptyMessage="مفيش حجوزات بكرا."
       />
 
       <OrdersTable
-        title="طلبات في مواعيد لاحقة"
-        description="تاريخ تجهيز بعد الغد — مرتبة حسب التاريخ تصاعديًا، ثم الأحدث داخل كل تاريخ."
-        rows={data.later}
-        total={data.laterTotal}
-        page={pages.later}
-        totalPages={totalPages(data.laterTotal)}
+        title="طلبات اليوم التالت"
+        rows={data.third}
+        total={data.thirdTotal}
+        page={pages.third}
+        totalPages={totalPages(data.thirdTotal)}
         prevHref={
-          pages.later > 1 ? pageHref("laterPage", pages.later - 1) : null
+          pages.third > 1 ? pageHref("thirdPage", pages.third - 1) : null
         }
         nextHref={
-          pages.later < totalPages(data.laterTotal)
-            ? pageHref("laterPage", pages.later + 1)
+          pages.third < totalPages(data.thirdTotal)
+            ? pageHref("thirdPage", pages.third + 1)
             : null
         }
-        emptyMessage="لا توجد طلبات في مواعيد لاحقة."
+        emptyMessage="مفيض طلبات."
       />
 
       <OrdersTable
-        title="طلبات قديمة / غير مصنفة"
-        description="طلبات بدون تاريخ تجهيز أو بتواريخ سابقة — معروضة حتى لا تختفي من لوحة التحكم."
+        title="طلبات قديمة"
         rows={data.old}
         total={data.oldTotal}
         page={pages.old}

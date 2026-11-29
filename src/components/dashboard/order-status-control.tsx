@@ -5,10 +5,7 @@ import { Loader2 } from "lucide-react";
 import { updateOrderStatus } from "@/app/dashboard/orders/actions";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import {
-  ORDER_STATUSES,
-  ORDER_STATUS_LABELS,
-} from "@/lib/order-format";
+import { ORDER_STATUS_OPTIONS, statusLabel } from "@/lib/order-format";
 
 export function OrderStatusControl({
   orderId,
@@ -42,11 +39,13 @@ export function OrderStatusControl({
         onChange={(event) => setValue(event.target.value)}
         className="h-9 rounded-md border border-input bg-background px-2 text-xs disabled:opacity-60"
       >
-        {ORDER_STATUSES.map((option) => (
-          <option key={option} value={option}>
-            {ORDER_STATUS_LABELS[option]}
-          </option>
-        ))}
+        {Array.from(new Set([...ORDER_STATUS_OPTIONS, status].filter(Boolean))).map(
+          (option) => (
+            <option key={option} value={option}>
+              {statusLabel(option)}
+            </option>
+          ),
+        )}
       </select>
       <Button
         type="button"

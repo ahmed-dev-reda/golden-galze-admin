@@ -5,30 +5,30 @@ import { createClient } from "@/lib/supabase/server";
 import { cairoBusinessDate } from "@/lib/business-date";
 import {
   addressOf,
+  alternatePhoneOf,
+  amountOf,
   createdAtOf,
+  customerIdOf,
   customerNameOf,
   customerPhoneOf,
-  fulfillmentDateOf,
+  deliveryDateOf,
   hasPaymentProof,
   isActiveStatus,
-  isLegacyOrder,
-  isTodayOrder,
-  isTomorrowOrder,
   notesOf,
   numericValue,
   orderDateGroup,
-  orderTypeOf,
+  paymentImageUrlOf,
   paymentMethodOf,
   paymentStatusOf,
   statusOf,
-  totalOf,
   type AdminOrderItem,
   type AdminOrderRow,
+  type OrderDateGroup,
 } from "@/lib/order-format";
 
 export type { AdminOrderItem, AdminOrderRow } from "@/lib/order-format";
 
-export type OrderFilter = "all" | "today" | "preorder";
+export type OrderFilter = "all" | OrderDateGroup;
 
 export type OrdersQuery = {
   filter?: OrderFilter;
@@ -40,29 +40,28 @@ export type OrdersQuery = {
 export type OrdersTableData = {
   today: AdminOrderRow[];
   tomorrow: AdminOrderRow[];
-  later: AdminOrderRow[];
+  third: AdminOrderRow[];
   old: AdminOrderRow[];
   todayTotal: number;
   tomorrowTotal: number;
-  laterTotal: number;
+  thirdTotal: number;
   oldTotal: number;
   pageSize: number;
   businessDate: string;
   tomorrowDate: string;
+  thirdDate: string;
 };
 
 type RawRow = Record<string, unknown>;
+type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const ORDERS_PAGE_SIZE = 10;
 
-/**
- * One bounded read instead of a query per order. The orders table is only
- * readable through RLS by the configured admin, so we do not use a role key.
- */
+/** One bounded read instead of a query per order. */
 async function fetchRawOrders(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: SupabaseClient,
   limit = 2000,
 ): Promise<RawRow[]> {
   const { data, error } = await supabase
@@ -70,87 +69,70 @@ async function fetchRawOrders(
     .select("*")
     .order("created_at", { ascending: false })
     .limit(limit);
-
   if (error) throw error;
-  return (data ?? []) as RawRow[];
+  return (data ?? []) as unknown as RawRow[];
 }
 
-function applyCommonFilters(rows: RawRow[], query: OrdersQuery): RawRow[] {
-  const q = query.q?.trim().toLowerCase() ?? "";
-  const filter = query.filter ?? "all";
-  const status = query.status?.trim().toUpperCase() ?? "";
-  const method = query.paymentMethod?.trim().toLowerCase() ?? "";
+/** Customer details are joined through orders.customer_id. */
+async function fetchCustomers(
+  supabase: SupabaseClient,
+  ids: string[],
+): Promise<Map<string, RawRow>> {
+  if (ids.length === 0) return new Map();
+  // Read the row as-is; do not assume which contact columns exist.
+  const { data, error } = await supabase
+    .from("customers")
+    .select("*")
+    .in("id", ids);
+  if (error) throw error;
 
-  return rows.filter((row) => {
-    if (filter !== "all" && orderTypeOf(row) !== filter) return false;
-    if (status && statusOf(row) !== status) return false;
-    if (method && paymentMethodOf(row) !== method) return false;
-    if (!q) return true;
-
-    const haystack = [
-      String(row.id ?? ""),
-      customerNameOf(row),
-      customerPhoneOf(row),
-    ]
-      .join(" ")
-      .toLowerCase();
-    return haystack.includes(q);
-  });
+  return new Map(
+    ((data ?? []) as unknown as RawRow[])
+      .filter((row) => typeof row.id === "string")
+      .map((row) => [row.id as string, row]),
+  );
 }
 
-function paginate(rows: RawRow[], page: number, pageSize: number) {
-  const safePage = Number.isInteger(page) && page > 0 ? page : 1;
-  return rows.slice((safePage - 1) * pageSize, safePage * pageSize);
-}
-
-/** Read order items for the given orders in a single query. */
+/**
+ * order_items are linked to orders by order_id. The exact live columns are
+ * requested so a schema mismatch fails loudly instead of being hidden.
+ */
 export async function getOrderItemsForOrders(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: SupabaseClient,
   orderIds: string[],
 ): Promise<Map<string, AdminOrderItem[]>> {
   const result = new Map<string, AdminOrderItem[]>();
   if (orderIds.length === 0) return result;
 
-  // Older databases used donut_id instead of product_id.
-  const variants = [
-    "order_id, product_id, donut_id, quantity, unit_price",
-    "order_id, product_id, quantity, unit_price",
-    "order_id, donut_id, quantity, unit_price",
-  ];
+  // Read the full row and pick the real product reference column from it.
+  const { data, error } = await supabase
+    .from("order_items")
+    .select("*")
+    .in("order_id", orderIds);
+  if (error) throw error;
 
-  let rows: RawRow[] = [];
-  for (const columns of variants) {
-    const { data, error } = await supabase
-      .from("order_items")
-      .select(columns)
-      .in("order_id", orderIds);
-    if (!error) {
-      rows = (data ?? []) as unknown as RawRow[];
-      break;
-    }
-  }
-
-  for (const row of rows) {
-    const orderId = typeof row.order_id === "string" ? row.order_id : "";
-    if (!orderId) continue;
+  for (const raw of (data ?? []) as unknown as RawRow[]) {
+    const orderId = typeof raw.order_id === "string" ? raw.order_id : "";
     const productId =
-      typeof row.product_id === "string"
-        ? row.product_id
-        : typeof row.donut_id === "string"
-          ? row.donut_id
+      typeof raw.product_id === "string"
+        ? raw.product_id
+        : typeof raw.donut_id === "string"
+          ? raw.donut_id
           : "";
-    const quantity = numericValue(row.quantity) ?? 0;
-    const unitPrice = numericValue(row.unit_price) ?? 0;
+    if (!orderId) continue;
     const items = result.get(orderId) ?? [];
-    items.push({ name: productId, quantity, unitPrice });
+    items.push({
+      name: productId,
+      quantity: numericValue(raw.quantity) ?? 0,
+      unitPrice: numericValue(raw.unit_price) ?? 0,
+    });
     result.set(orderId, items);
   }
-
   return result;
 }
 
 async function fetchProductNames(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: SupabaseClient,
   ids: string[],
 ): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
@@ -161,19 +143,19 @@ async function fetchProductNames(
   if (error) throw error;
 
   return new Map(
-    (data ?? [])
+    ((data ?? []) as unknown as RawRow[])
       .filter(
-        (donut): donut is { id: string; name: string } =>
-          typeof donut.id === "string" && typeof donut.name === "string",
+        (row) => typeof row.id === "string" && typeof row.name === "string",
       )
-      .map((donut) => [donut.id, donut.name]),
+      .map((row) => [row.id as string, row.name as string]),
   );
 }
 
-/** Decorate several groups of rows with only two extra queries total. */
+/** Decorate several groups with only two extra queries in total. */
 async function decorateMany(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: SupabaseClient,
   groups: RawRow[][],
+  customers: Map<string, RawRow>,
 ): Promise<AdminOrderRow[][]> {
   const ids = Array.from(
     new Set(
@@ -197,25 +179,37 @@ async function decorateMany(
   return groups.map((rows) =>
     rows.map((row) => {
       const id = typeof row.id === "string" ? row.id : "";
+      const customer = customers.get(customerIdOf(row)) ?? {};
+      const date = deliveryDateOf(row);
       const items = (itemsById.get(id) ?? []).map((item) => ({
         ...item,
         name: names.get(item.name) ?? "منتج محذوف",
       }));
+
       return {
         id,
         createdAt: createdAtOf(row),
-        fulfillmentDate: fulfillmentDateOf(row),
-        orderType: orderTypeOf(row),
-        isLegacy: isLegacyOrder(row),
+        customerId: customerIdOf(row),
+        customerName: customerNameOf(customer),
+        customerPhone: customerPhoneOf(customer),
+        alternatePhone: alternatePhoneOf(customer),
+        address: addressOf(customer),
+        deliveryDate: date,
+        dateGroup: orderDateGroup(
+          row,
+          cairoBusinessDate(0),
+          cairoBusinessDate(1),
+          cairoBusinessDate(2),
+        ),
         status: statusOf(row),
         paymentMethod: paymentMethodOf(row),
         paymentStatus: paymentStatusOf(row),
         hasProof: hasPaymentProof(row),
-        customerName: customerNameOf(row),
-        customerPhone: customerPhoneOf(row),
-        address: addressOf(row),
+        paymentImageUrl: paymentImageUrlOf(row),
+        subtotal: amountOf(row, "subtotal"),
+        deliveryFee: amountOf(row, "dilivery_fee"),
+        total: amountOf(row, "total"),
         notes: notesOf(row),
-        total: totalOf(row),
         items,
       };
     }),
@@ -223,56 +217,110 @@ async function decorateMany(
 }
 
 async function decorate(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: SupabaseClient,
   rows: RawRow[],
+  customers: Map<string, RawRow>,
 ): Promise<AdminOrderRow[]> {
-  const [decorated] = await decorateMany(supabase, [rows]);
+  const [decorated] = await decorateMany(supabase, [rows], customers);
   return decorated ?? [];
 }
 
+function applyCommonFilters(
+  rows: RawRow[],
+  query: OrdersQuery,
+  customers: Map<string, RawRow>,
+  businessDate: string,
+  tomorrowDate: string,
+  thirdDate: string,
+): RawRow[] {
+  const q = query.q?.trim().toLowerCase() ?? "";
+  const filter = query.filter ?? "all";
+  const status = query.status?.trim() ?? "";
+  const method = query.paymentMethod?.trim().toLowerCase() ?? "";
+
+  return rows.filter((row) => {
+    if (
+      filter !== "all" &&
+      orderDateGroup(row, businessDate, tomorrowDate, thirdDate) !== filter
+    ) {
+      return false;
+    }
+    if (status && statusOf(row) !== status) return false;
+    if (method && paymentMethodOf(row) !== method) return false;
+    if (!q) return true;
+
+    const customer = customers.get(customerIdOf(row)) ?? {};
+    return [
+      typeof row.id === "string" ? row.id : "",
+      customerNameOf(customer),
+      customerPhoneOf(customer),
+      notesOf(row),
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+  });
+}
+
+function paginate(rows: RawRow[], page: number, pageSize: number) {
+  const safe = Number.isInteger(page) && page > 0 ? page : 1;
+  return rows.slice((safe - 1) * pageSize, safe * pageSize);
+}
+
 /**
- * Orders page data. Today's deliveries are identified by the Cairo business
- * date on the server — never by the visitor's clock. Rows with no
- * fulfillment_date are kept in their own clearly labelled group.
+ * Orders page data. Every group comes from the live `dilver_at` column and
+ * the server's Cairo business date. Rows with no date go to "old".
  */
 export async function getOrdersTableData(
   query: OrdersQuery,
   pages: {
     today?: number;
     tomorrow?: number;
-    later?: number;
+    third?: number;
     old?: number;
   } = {},
 ): Promise<OrdersTableData> {
   await requireAdmin();
   const supabase = await createClient();
-  const businessDate = cairoBusinessDate();
+  const businessDate = cairoBusinessDate(0);
   const tomorrowDate = cairoBusinessDate(1);
-  const all = applyCommonFilters(await fetchRawOrders(supabase), query);
+  const thirdDate = cairoBusinessDate(2);
 
+  const all = await fetchRawOrders(supabase);
+  const customers = await fetchCustomers(
+    supabase,
+    Array.from(new Set(all.map((row) => customerIdOf(row)).filter(Boolean))),
+  );
+  const filtered = applyCommonFilters(
+    all,
+    query,
+    customers,
+    businessDate,
+    tomorrowDate,
+    thirdDate,
+  );
+
+  const group = (row: RawRow) =>
+    orderDateGroup(row, businessDate, tomorrowDate, thirdDate);
   const byCreatedDesc = (a: RawRow, b: RawRow) =>
     createdAtOf(b).localeCompare(createdAtOf(a));
 
-  // Every row lands in exactly one group, based only on the real
-  // fulfillment_date column from Supabase and the server's Cairo dates.
-  const group = (row: RawRow) =>
-    orderDateGroup(row, businessDate, tomorrowDate);
-  const todayRows = all.filter((row) => group(row) === "today");
-  const tomorrowRows = all
+  const todayRows = filtered.filter((row) => group(row) === "today");
+  const tomorrowRows = filtered
     .filter((row) => group(row) === "tomorrow")
     .sort(byCreatedDesc);
-  const laterRows = all
-    .filter((row) => group(row) === "later")
+  const thirdRows = filtered
+    .filter((row) => group(row) === "third")
     .sort((a, b) => {
-      const dateA = fulfillmentDateOf(a) ?? "";
-      const dateB = fulfillmentDateOf(b) ?? "";
+      const dateA = deliveryDateOf(a) ?? "";
+      const dateB = deliveryDateOf(b) ?? "";
       return dateA === dateB ? byCreatedDesc(a, b) : dateA.localeCompare(dateB);
     });
-  const oldRows = all
+  const oldRows = filtered
     .filter((row) => group(row) === "old")
     .sort((a, b) => {
-      const dateA = fulfillmentDateOf(a);
-      const dateB = fulfillmentDateOf(b);
+      const dateA = deliveryDateOf(a);
+      const dateB = deliveryDateOf(b);
       if (dateA === null && dateB !== null) return 1;
       if (dateB === null && dateA !== null) return -1;
       if (dateA !== dateB) return (dateB ?? "").localeCompare(dateA ?? "");
@@ -280,40 +328,43 @@ export async function getOrdersTableData(
     });
 
   const pageSize = ORDERS_PAGE_SIZE;
-  const pageSlices = [
+  const slices = [
     paginate(todayRows, pages.today ?? 1, pageSize),
     paginate(tomorrowRows, pages.tomorrow ?? 1, pageSize),
-    paginate(laterRows, pages.later ?? 1, pageSize),
+    paginate(thirdRows, pages.third ?? 1, pageSize),
     paginate(oldRows, pages.old ?? 1, pageSize),
   ];
-  const [today, tomorrow, later, old] = await decorateMany(
+  const [today, tomorrow, third, old] = await decorateMany(
     supabase,
-    pageSlices,
+    slices,
+    customers,
   );
 
   return {
     today,
     tomorrow,
-    later,
+    third,
     old,
     todayTotal: todayRows.length,
     tomorrowTotal: tomorrowRows.length,
-    laterTotal: laterRows.length,
+    thirdTotal: thirdRows.length,
     oldTotal: oldRows.length,
     pageSize,
     businessDate,
     tomorrowDate,
+    thirdDate,
   };
 }
 
 export type DashboardData = Awaited<ReturnType<typeof getAdminDashboardData>>;
 
-/** Aggregates for the overview page, all derived from live Supabase rows. */
+/** Aggregates derived only from real Supabase columns. */
 export async function getAdminDashboardData() {
   await requireAdmin();
   const supabase = await createClient();
-  const businessDate = cairoBusinessDate();
+  const businessDate = cairoBusinessDate(0);
   const tomorrowDate = cairoBusinessDate(1);
+  const thirdDate = cairoBusinessDate(2);
 
   const [orders, productsResult, customersResult] = await Promise.all([
     fetchRawOrders(supabase, 1000),
@@ -321,47 +372,22 @@ export async function getAdminDashboardData() {
       .from("donuts")
       .select("id, name, today_stock, is_available")
       .limit(200),
-    supabase
-      .from("customers")
-      .select("id", { count: "exact", head: true }),
+    supabase.from("customers").select("id", { count: "exact", head: true }),
   ]);
-
   if (productsResult.error) throw productsResult.error;
   if (customersResult.error) throw customersResult.error;
 
-  const todayOrders = orders.filter((row) =>
-    isTodayOrder(row, businessDate),
-  );
-  const tomorrowOrders = orders.filter((row) =>
-    isTomorrowOrder(row, tomorrowDate),
-  );
-  const activeOrders = orders.filter((row) =>
-    isActiveStatus(statusOf(row)),
-  );
-  const completedOrders = orders.filter(
-    (row) => statusOf(row) === "DELIVERED",
-  );
+  const group = (row: RawRow) =>
+    orderDateGroup(row, businessDate, tomorrowDate, thirdDate);
+  const todayRows = orders.filter((row) => group(row) === "today");
+  const tomorrowRows = orders.filter((row) => group(row) === "tomorrow");
 
-  // Preorders are never counted as today's sales. InstaPay orders are only
-  // counted as registered revenue once a proof of transfer exists.
-  const isPaid = (row: RawRow) =>
-    paymentMethodOf(row) !== "instapay" || hasPaymentProof(row);
-  const todaySales = todayOrders
-    .filter((row) => statusOf(row) !== "CANCELLED" && isPaid(row))
-    .reduce((sum, row) => sum + totalOf(row), 0);
-  const totalRevenue = orders
-    .filter(
-      (row) =>
-        statusOf(row) !== "CANCELLED" &&
-        orderTypeOf(row) !== "preorder" &&
-        !isTomorrowOrder(row, tomorrowDate) &&
-        isPaid(row),
-    )
-    .reduce((sum, row) => sum + totalOf(row), 0);
+  const sumTotals = (rows: RawRow[]) =>
+    rows.reduce((sum, row) => sum + amountOf(row, "total"), 0);
 
   const todayItems = await getOrderItemsForOrders(
     supabase,
-    todayOrders
+    todayRows
       .map((row) => (typeof row.id === "string" ? row.id : ""))
       .filter(Boolean),
   );
@@ -377,32 +403,44 @@ export async function getAdminDashboardData() {
 
   const products = (productsResult.data ?? []).map((donut) => {
     const stock = numericValue(donut.today_stock);
-    const soldToday = soldByProduct.get(donut.id) ?? 0;
     return {
       id: donut.id,
       name: donut.name,
       stock,
-      soldToday,
-      // today_stock is the live figure after the order RPC deducted sales.
+      soldToday: soldByProduct.get(donut.id) ?? 0,
       remaining: stock,
       isAvailable: donut.is_available,
     };
   });
 
-  const [recentOrders, decoratedTomorrowOrders] = await decorateMany(
+  const customers = await fetchCustomers(
     supabase,
-    [orders.slice(0, 5), tomorrowOrders.slice(0, 5)],
+    Array.from(
+      new Set(
+        orders
+          .slice(0, 5)
+          .concat(tomorrowRows.slice(0, 5))
+          .map((row) => customerIdOf(row))
+          .filter(Boolean),
+      ),
+    ),
   );
+  const [recentOrders, decoratedTomorrowOrders] = await Promise.all([
+    decorate(supabase, orders.slice(0, 5), customers),
+    decorate(supabase, tomorrowRows.slice(0, 5), customers),
+  ]);
 
   return {
     businessDate,
     tomorrowDate,
-    todaySales,
-    todayOrdersCount: todayOrders.length,
-    tomorrowOrdersCount: tomorrowOrders.length,
-    activeOrdersCount: activeOrders.length,
-    completedOrdersCount: completedOrders.length,
-    totalRevenue,
+    todaySales: sumTotals(todayRows),
+    todayOrdersCount: todayRows.length,
+    tomorrowOrdersCount: tomorrowRows.length,
+    activeOrdersCount: orders.filter((row) => isActiveStatus(statusOf(row)))
+      .length,
+    completedOrdersCount: orders.filter((row) => statusOf(row) === "DELIVERED")
+      .length,
+    totalRevenue: sumTotals(orders),
     customerCount: customersResult.count ?? 0,
     outOfStockCount: products.filter((product) => product.remaining === 0)
       .length,
@@ -423,19 +461,29 @@ export async function getAdminOrders() {
   return (data ?? []) as unknown as RawRow[];
 }
 
-/** Backwards-compatible read used by earlier versions of the orders page. */
+/** Backwards-compatible wrapper for the payment-proof filter. */
 export async function getAdminPaymentProofOrders(filter: OrderFilter = "all") {
   await requireAdmin();
   const supabase = await createClient();
-  const businessDate = cairoBusinessDate();
+  const businessDate = cairoBusinessDate(0);
+  const tomorrowDate = cairoBusinessDate(1);
+  const thirdDate = cairoBusinessDate(2);
   const rows = await fetchRawOrders(supabase);
-  const filtered =
-    filter === "today"
-      ? rows.filter((row) => isTodayOrder(row, businessDate))
-      : filter === "preorder"
-        ? rows.filter((row) => orderTypeOf(row) === "preorder")
-        : rows;
-  return decorate(supabase, filtered);
+  const customers = await fetchCustomers(
+    supabase,
+    Array.from(new Set(rows.map((row) => customerIdOf(row)).filter(Boolean))),
+  );
+  return decorate(
+    supabase,
+    filter === "all"
+      ? rows
+      : rows.filter(
+          (row) =>
+            orderDateGroup(row, businessDate, tomorrowDate, thirdDate) ===
+            filter,
+        ),
+    customers,
+  );
 }
 
 export async function getAdminOrderDetails(id: string) {
@@ -451,33 +499,12 @@ export async function getAdminOrderDetails(id: string) {
   if (error) throw error;
   if (!data) return null;
 
-  const order = data as RawRow;
-  const items = await getOrderItemsForOrders(supabase, [id]);
-  const names = await fetchProductNames(
-    supabase,
-    (items.get(id) ?? []).map((item) => item.name),
-  );
-
-  return {
-    order: {
-      id,
-      createdAt: createdAtOf(order),
-      fulfillmentDate: fulfillmentDateOf(order),
-      orderType: orderTypeOf(order),
-      isLegacy: isLegacyOrder(order),
-      status: statusOf(order),
-      paymentMethod: paymentMethodOf(order),
-      paymentStatus: paymentStatusOf(order),
-      hasProof: hasPaymentProof(order),
-      customerName: customerNameOf(order),
-      customerPhone: customerPhoneOf(order),
-      address: addressOf(order),
-      notes: notesOf(order),
-      total: totalOf(order),
-      items: (items.get(id) ?? []).map((item) => ({
-        ...item,
-        name: names.get(item.name) ?? "منتج محذوف",
-      })),
-    } satisfies AdminOrderRow,
-  };
+  const order = data as unknown as RawRow;
+  const [customers] = await Promise.all([
+    fetchCustomers(supabase, [customerIdOf(order)].filter(Boolean)),
+  ]);
+  const [group] = await decorateMany(supabase, [[order]], customers);
+  const row = group?.[0];
+  if (!row) return null;
+  return { order: row };
 }

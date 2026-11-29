@@ -5,16 +5,16 @@ import { Suspense } from "react";
 
 import { getAdminOrderDetails } from "@/lib/data/orders";
 import {
+  DATE_GROUP_LABELS,
   formatCurrency,
   formatOrderDate,
 } from "@/lib/order-format";
 import {
+  OrderDateGroupBadge,
   OrderStatusBadge,
-  OrderTypeBadge,
   PaymentStatusBadge,
 } from "@/components/dashboard/order-badges";
 import { OrderStatusControl } from "@/components/dashboard/order-status-control";
-import { PaymentProofButton } from "@/components/dashboard/payment-proof-button";
 import { PaymentVerifyButton } from "@/components/dashboard/payment-verify-button";
 
 const orderIdPattern =
@@ -64,7 +64,7 @@ async function OrderDetails({ id }: { id: string }) {
 
       <section className="rounded-xl border bg-card p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <OrderTypeBadge type={order.orderType} isLegacy={order.isLegacy} />
+          <OrderDateGroupBadge group={order.dateGroup} />
           <OrderStatusBadge status={order.status} />
           <PaymentStatusBadge
             method={order.paymentMethod}
@@ -74,30 +74,24 @@ async function OrderDetails({ id }: { id: string }) {
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="اسم العميل" value={order.customerName} />
           <Detail label="رقم الهاتف" value={order.customerPhone} dir="ltr" />
+          <Detail label="رقم بديل" value={order.alternatePhone} dir="ltr" />
           <Detail label="العنوان" value={order.address} />
-          <Detail label="نوع الطلب" value={
-            order.orderType === "preorder"
-              ? "حجز لبكرة"
-              : order.orderType === "today"
-                ? "دوناتس النهاردة"
-                : "قديم / غير مصنف"
-          } />
+          <Detail label="نوع الطلب" value={DATE_GROUP_LABELS[order.dateGroup]} />
           <Detail
-            label="تاريخ التجهيز"
-            value={order.fulfillmentDate ?? "غير محدد (طلب قديم)"}
+            label="تاريخ التسليم (dilver_at)"
+            value={order.deliveryDate ?? "غير محدد"}
             dir="ltr"
           />
           <Detail label="تاريخ إنشاء الطلب" value={formatOrderDate(order.createdAt)} />
+          <Detail label="المجموع الفرعي (subtotal)" value={formatCurrency(order.subtotal)} />
+          <Detail label="رسوم التوصيل (dilivery_fee)" value={formatCurrency(order.deliveryFee)} />
           <Detail label="إجمالي الطلب" value={formatCurrency(order.total)} />
+          <Detail label="حالة الدفع" value={order.paymentStatus || "غير محدد"} />
           <Detail label="ملاحظات" value={order.notes} />
           <div>
             <dt className="text-xs font-semibold text-muted-foreground">إيصال التحويل</dt>
             <dd className="mt-1 text-sm">
-              {order.paymentMethod === "instapay" && order.hasProof ? (
-                <PaymentProofButton orderId={order.id} />
-              ) : (
-                "لا يوجد"
-              )}
+              {order.hasProof ? "إيصال مرفق" : "لا يوجد"}
             </dd>
           </div>
         </dl>

@@ -1,32 +1,38 @@
 import { Badge } from "@/components/ui/badge";
 import {
-  ORDER_STATUS_LABELS,
-  PAYMENT_METHOD_LABELS,
-  PAYMENT_STATUS_LABELS,
+  DATE_GROUP_LABELS,
+  paymentMethodLabel,
+  paymentStatusLabel,
+  statusLabel,
+  type OrderDateGroup,
 } from "@/lib/order-format";
 
-export function OrderTypeBadge({
-  type,
-  isLegacy = false,
-}: {
-  type: "today" | "preorder" | null;
-  isLegacy?: boolean;
-}) {
-  if (isLegacy || !type) {
+export function OrderDateGroupBadge({ group }: { group: OrderDateGroup }) {
+  if (group === "today") {
+    return <Badge className="bg-emerald-600 text-white">دوناتس النهاردة</Badge>;
+  }
+  if (group === "tomorrow") {
     return (
-      <Badge variant="outline" className="border-amber-500/50 text-amber-700">
-        طلب قديم غير مصنف
+      <Badge variant="secondary" className="bg-amber-100 text-amber-800">
+        حجز بكرة
       </Badge>
     );
   }
-
-  return type === "today" ? (
-    <Badge className="bg-emerald-600 text-white">دوناتس النهاردة</Badge>
-  ) : (
-    <Badge variant="secondary" className="bg-amber-100 text-amber-800">
-      حجز لبكرة
-    </Badge>
-  );
+  if (group === "third") {
+    return (
+      <Badge variant="outline" className="border-sky-500/50 text-sky-700">
+        اليوم التالت
+      </Badge>
+    );
+  }
+  if (group === "old") {
+    return (
+      <Badge variant="outline" className="border-amber-500/50 text-amber-700">
+        طلب قديم / غير مصنف
+      </Badge>
+    );
+  }
+  return <Badge variant="outline">{DATE_GROUP_LABELS[group]}</Badge>;
 }
 
 export function OrderStatusBadge({ status }: { status: string }) {
@@ -38,11 +44,7 @@ export function OrderStatusBadge({ status }: { status: string }) {
         : ["PREPARING", "OUT_FOR_DELIVERY", "READY"].includes(status)
           ? "secondary"
           : "outline";
-  return (
-    <Badge variant={variant}>
-      {ORDER_STATUS_LABELS[status] ?? status}
-    </Badge>
-  );
+  return <Badge variant={variant}>{statusLabel(status)}</Badge>;
 }
 
 export function PaymentStatusBadge({
@@ -61,11 +63,9 @@ export function PaymentStatusBadge({
   return (
     <div className="flex flex-col items-center gap-1">
       <span className="text-xs text-muted-foreground">
-        {PAYMENT_METHOD_LABELS[method] ?? method}
+        {paymentMethodLabel(method)}
       </span>
-      <Badge variant={variant}>
-        {PAYMENT_STATUS_LABELS[status] ?? status}
-      </Badge>
+      <Badge variant={variant}>{paymentStatusLabel(status)}</Badge>
     </div>
   );
 }
