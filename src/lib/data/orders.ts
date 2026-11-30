@@ -188,6 +188,10 @@ async function decorateMany(
 
       return {
         id,
+        orderNumber:
+          typeof row.order_number === "string" && row.order_number.trim()
+            ? row.order_number.trim()
+            : id,
         createdAt: createdAtOf(row),
         customerId: customerIdOf(row),
         customerName: customerNameOf(customer),

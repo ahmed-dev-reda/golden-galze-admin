@@ -51,7 +51,7 @@ async function OrderDetails({ id }: { id: string }) {
         <div>
           <h1 className="text-2xl font-bold">تفاصيل الطلب</h1>
           <p dir="ltr" className="mt-1 text-left font-mono text-xs text-muted-foreground">
-            {order.id}
+            {order.orderNumber || order.id}
           </p>
         </div>
         <Link

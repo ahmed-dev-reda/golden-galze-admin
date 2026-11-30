@@ -90,7 +90,7 @@ export default function OrdersTable({
                       href={`/dashboard/orders/${order.id}`}
                       className="block max-w-[160px] break-all font-mono text-xs font-semibold text-primary hover:underline"
                     >
-                      {order.id}
+                      {order.orderNumber || order.id}
                     </Link>
                   </TableCell>
                   <TableCell>

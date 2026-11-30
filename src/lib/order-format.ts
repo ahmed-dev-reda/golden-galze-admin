@@ -48,6 +48,7 @@ export type AdminOrderItem = {
  */
 export type AdminOrderRow = {
   id: string;
+  orderNumber: string;
   createdAt: string;
   customerId: string;
   customerName: string;
