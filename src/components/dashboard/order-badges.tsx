@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   DATE_GROUP_LABELS,
   paymentMethodLabel,
-  paymentStatusLabel,
+
   statusLabel,
   type OrderDateGroup,
 } from "@/lib/order-format";
@@ -23,6 +23,11 @@ export function OrderDateGroupBadge({ group }: { group: OrderDateGroup }) {
       <Badge variant="outline" className="border-sky-500/50 text-sky-700">
         اليوم التالت
       </Badge>
+    );
+  }
+  if (group === "delivered") {
+    return (
+      <Badge className="bg-emerald-700 text-white">اتسلمت</Badge>
     );
   }
   if (group === "old") {
@@ -47,25 +52,12 @@ export function OrderStatusBadge({ status }: { status: string }) {
   return <Badge variant={variant}>{statusLabel(status)}</Badge>;
 }
 
-export function PaymentStatusBadge({
-  method,
-  status,
-}: {
-  method: string;
-  status: string;
-}) {
-  const variant =
-    status === "VERIFIED" || status === "PAID"
-      ? "default"
-      : status === "REJECTED"
-        ? "destructive"
-        : "outline";
+export function PaymentStatusBadge({ method }: { method: string }) {
   return (
     <div className="flex flex-col items-center gap-1">
       <span className="text-xs text-muted-foreground">
         {paymentMethodLabel(method)}
       </span>
-      <Badge variant={variant}>{paymentStatusLabel(status)}</Badge>
     </div>
   );
 }

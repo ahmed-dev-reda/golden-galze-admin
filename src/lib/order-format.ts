@@ -46,8 +46,26 @@ export type AdminOrderItem = {
  * Mirrors the live Supabase `orders` table. Customer fields come from a join
  * on `customer_id`, never from invented columns on the order itself.
  */
+/** Raw Supabase columns are kept as-is, plus the joined/derived fields. */
+
 export type AdminOrderRow = {
+  // Database fields
   id: string;
+  order_number: string;
+  created_at: string;
+  customer_id: string;
+  total: number;
+  payment_method: string;
+  payment_proof: boolean;
+  status: string;
+  dilivery_date: string;
+  dilivery_fee: number;
+  payment_image_url: string | null;
+  payment_status: string;
+  notes: string;
+  subtotal: number;
+
+  // Application fields
   orderNumber: string;
   createdAt: string;
   customerId: string;
@@ -57,24 +75,26 @@ export type AdminOrderRow = {
   address: string;
   deliveryDate: string | null;
   dateGroup: OrderDateGroup;
-  status: string;
   paymentMethod: string;
   paymentStatus: string;
   hasProof: boolean;
   paymentImageUrl: string | null;
-  subtotal: number;
   deliveryFee: number;
-  total: number;
-  notes: string;
   items: AdminOrderItem[];
 };
 
-export type OrderDateGroup = "today" | "tomorrow" | "third" | "old";
+export type OrderDateGroup =
+  | "today"
+  | "tomorrow"
+  | "third"
+  | "delivered"
+  | "old";
 
 export const DATE_GROUP_LABELS: Record<OrderDateGroup, string> = {
   today: "تسليم اليوم",
   tomorrow: "حجز بكرة",
   third: "اليوم التالت",
+  delivered: "اتسلمت",
   old: "طلبات عدت / أخرى",
 };
 
@@ -123,9 +143,9 @@ const cairoDateFormatter = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-/** Only the real `dilver_at` column is used to classify deliveries. */
+/** Only the real `dilivery_date` text column is used to classify deliveries. */
 export function deliveryDateOf(row: Record<string, unknown>): string | null {
-  const value = row.dilver_at;
+  const value = row.dilivery_date;
   if (typeof value !== "string" || !value) return null;
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
 
@@ -153,13 +173,14 @@ export function isTomorrowOrder(
   return deliveryDateOf(row) === tomorrowDate;
 }
 
-/** Mutually exclusive grouping based on the live `dilver_at` column. */
+/** Mutually exclusive grouping based on the live `dilivery_date` column. */
 export function orderDateGroup(
   row: Record<string, unknown>,
   businessDate: string,
   tomorrowDate: string,
   thirdDate: string,
 ): OrderDateGroup {
+  if (statusOf(row) === "DELIVERED") return "delivered";
   const date = deliveryDateOf(row);
   if (date === null || date < businessDate) return "old";
   if (date === businessDate) return "today";
@@ -223,6 +244,18 @@ export function amountOf(row: Record<string, unknown>, key: string): number {
 
 export function createdAtOf(row: Record<string, unknown>): string {
   return firstString(row, ["created_at"]);
+}
+
+export function orderNumberOf(row: Record<string, unknown>): string {
+  return firstString(row, ["order_number"]);
+}
+
+export function numericOf(row: Record<string, unknown>, key: string): number {
+  return numericValue(row[key]) ?? 0;
+}
+
+export function booleanOf(row: Record<string, unknown>, key: string): boolean {
+  return row[key] === true;
 }
 
 export function customerIdOf(row: Record<string, unknown>): string {

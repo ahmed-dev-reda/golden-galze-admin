@@ -15,8 +15,11 @@ import {
   hasPaymentProof,
   isActiveStatus,
   notesOf,
+  numericOf,
   numericValue,
+  booleanOf,
   orderDateGroup,
+  orderNumberOf,
   paymentImageUrlOf,
   paymentMethodOf,
   paymentStatusOf,
@@ -41,10 +44,12 @@ export type OrdersTableData = {
   today: AdminOrderRow[];
   tomorrow: AdminOrderRow[];
   third: AdminOrderRow[];
+  delivered: AdminOrderRow[];
   old: AdminOrderRow[];
   todayTotal: number;
   tomorrowTotal: number;
   thirdTotal: number;
+  deliveredTotal: number;
   oldTotal: number;
   pageSize: number;
   businessDate: string;
@@ -187,11 +192,23 @@ async function decorateMany(
       }));
 
       return {
+        ...row,
         id,
-        orderNumber:
-          typeof row.order_number === "string" && row.order_number.trim()
-            ? row.order_number.trim()
-            : id,
+        order_number: orderNumberOf(row) || id,
+        created_at: createdAtOf(row),
+        customer_id: customerIdOf(row),
+        payment_method: paymentMethodOf(row),
+        payment_proof: booleanOf(row, "payment_proof"),
+        payment_status: paymentStatusOf(row),
+        status: statusOf(row),
+        dilivery_date:
+          typeof row.dilivery_date === "string" ? row.dilivery_date : "",
+        payment_image_url: paymentImageUrlOf(row),
+        dilivery_fee: numericOf(row, "dilivery_fee"),
+        subtotal: numericOf(row, "subtotal"),
+        total: numericOf(row, "total"),
+        notes: notesOf(row),
+        orderNumber: orderNumberOf(row) || id,
         createdAt: createdAtOf(row),
         customerId: customerIdOf(row),
         customerName: customerNameOf(customer),
@@ -205,15 +222,11 @@ async function decorateMany(
           cairoBusinessDate(1),
           cairoBusinessDate(2),
         ),
-        status: statusOf(row),
         paymentMethod: paymentMethodOf(row),
         paymentStatus: paymentStatusOf(row),
         hasProof: hasPaymentProof(row),
         paymentImageUrl: paymentImageUrlOf(row),
-        subtotal: amountOf(row, "subtotal"),
         deliveryFee: amountOf(row, "dilivery_fee"),
-        total: amountOf(row, "total"),
-        notes: notesOf(row),
         items,
       };
     }),
@@ -272,7 +285,7 @@ function paginate(rows: RawRow[], page: number, pageSize: number) {
 }
 
 /**
- * Orders page data. Every group comes from the live `dilver_at` column and
+ * Orders page data. Every group comes from the live `dilivery_date` column and
  * the server's Cairo business date. Rows with no date go to "old".
  */
 export async function getOrdersTableData(
@@ -281,6 +294,7 @@ export async function getOrdersTableData(
     today?: number;
     tomorrow?: number;
     third?: number;
+    delivered?: number;
     old?: number;
   } = {},
 ): Promise<OrdersTableData> {
@@ -320,6 +334,14 @@ export async function getOrdersTableData(
       const dateB = deliveryDateOf(b) ?? "";
       return dateA === dateB ? byCreatedDesc(a, b) : dateA.localeCompare(dateB);
     });
+  const deliveredRows = filtered
+    .filter((row) => group(row) === "delivered")
+    .sort((a, b) => {
+      const dateA = deliveryDateOf(a) ?? "";
+      const dateB = deliveryDateOf(b) ?? "";
+      if (dateA !== dateB) return dateB.localeCompare(dateA);
+      return byCreatedDesc(a, b);
+    });
   const oldRows = filtered
     .filter((row) => group(row) === "old")
     .sort((a, b) => {
@@ -336,9 +358,10 @@ export async function getOrdersTableData(
     paginate(todayRows, pages.today ?? 1, pageSize),
     paginate(tomorrowRows, pages.tomorrow ?? 1, pageSize),
     paginate(thirdRows, pages.third ?? 1, pageSize),
+    paginate(deliveredRows, pages.delivered ?? 1, pageSize),
     paginate(oldRows, pages.old ?? 1, pageSize),
   ];
-  const [today, tomorrow, third, old] = await decorateMany(
+  const [today, tomorrow, third, delivered, old] = await decorateMany(
     supabase,
     slices,
     customers,
@@ -348,10 +371,12 @@ export async function getOrdersTableData(
     today,
     tomorrow,
     third,
+    delivered,
     old,
     todayTotal: todayRows.length,
     tomorrowTotal: tomorrowRows.length,
     thirdTotal: thirdRows.length,
+    deliveredTotal: deliveredRows.length,
     oldTotal: oldRows.length,
     pageSize,
     businessDate,

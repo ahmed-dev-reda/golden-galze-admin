@@ -3,7 +3,6 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
-import { hasPaymentProof, paymentMethodOf } from "@/lib/order-format";
 
 const ORDER_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,61 +23,24 @@ export async function updateOrderStatus(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  // RLS can silently affect zero rows without returning an error, so require
+  // the updated row back instead of claiming success blindly.
+  const { data, error } = await supabase
     .from("orders")
     .update({ status })
-    .eq("id", orderId);
+    .eq("id", orderId)
+    .select("id, status");
 
   if (error) {
     console.error("Unable to update order status.", error);
     return { error: "تعذر تحديث حالة الطلب، يرجى المحاولة مرة أخرى." };
   }
-
-  updateTag("orders");
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/orders");
-  revalidatePath(`/dashboard/orders/${orderId}`);
-  return { success: true };
-}
-
-/** Confirm that an InstaPay receipt was actually checked by the admin. */
-export async function verifyOrderPayment(
-  orderId: string,
-): Promise<{ success?: true; error?: string }> {
-  await requireAdmin();
-
-  if (!ORDER_ID_PATTERN.test(orderId)) {
-    return { error: "رقم الطلب غير صالح." };
-  }
-
-  const supabase = await createClient();
-  const { data, error: readError } = await supabase
-    .from("orders")
-    .select("*")
-    .eq("id", orderId)
-    .maybeSingle();
-
-  if (readError || !data) {
-    console.error("Unable to read order for payment verification.", readError);
-    return { error: "الطلب غير موجود أو غير متاح للتحقق." };
-  }
-
-  const order = data as Record<string, unknown>;
-  if (paymentMethodOf(order) !== "instapay") {
-    return { error: "تأكيد الدفع متاح لطلبات إنستاباي فقط." };
-  }
-  if (!hasPaymentProof(order)) {
-    return { error: "لم يتم رفع إثبات التحويل لهذا الطلب بعد." };
-  }
-
-  const { error } = await supabase
-    .from("orders")
-    .update({ payment_status: "VERIFIED" })
-    .eq("id", orderId);
-
-  if (error) {
-    console.error("Unable to verify order payment.", error);
-    return { error: "تعذر تأكيد الدفع، يرجى المحاولة مرة أخرى." };
+  if (!data || data.length === 0) {
+    console.error("Order status update affected no rows (RLS policy?).", orderId);
+    return {
+      error:
+        "لم يتم تعديل الطلب: صلاحية التعديل على جدول orders غير متاحة (سياسة RLS).",
+    };
   }
 
   updateTag("orders");

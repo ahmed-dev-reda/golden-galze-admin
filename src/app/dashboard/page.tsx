@@ -63,7 +63,7 @@ async function AdminDashboard() {
           title="قيمة طلبات اليوم"
           icon={DollarSign}
           value={formatCurrency(data.todaySales)}
-          hint="إجمالي total لطلبات dilver_at = اليوم"
+          hint="إجمالي total لطلبات dilivery_date = اليوم"
         />
         <InfoCard
           title="طلبات اليوم"

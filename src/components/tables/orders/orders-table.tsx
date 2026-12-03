@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
+import { Clock3 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+
 import {
   Table,
   TableBody,
@@ -16,7 +17,8 @@ import {
   OrderStatusBadge,
   PaymentStatusBadge,
 } from "@/components/dashboard/order-badges";
-import { OrderStatusControl } from "@/components/dashboard/order-status-control";
+import { MarkDeliveredButton } from "@/components/dashboard/mark-delivered-button";
+import { WhatsAppOrderButton } from "@/components/dashboard/whatsapp-order-button";
 import {
   formatCurrency,
   formatOrderDate,
@@ -25,26 +27,24 @@ import {
 
 type Props = {
   title: string;
-
   rows: AdminOrderRow[];
   total: number;
-  page: number;
-  totalPages: number;
-  prevHref: string | null;
-  nextHref: string | null;
   emptyMessage: string;
+  page?: number;
+  totalPages?: number;
+  prevHref?: string | null;
+  nextHref?: string | null;
 };
 
 export default function OrdersTable({
   title,
-
   rows,
   total,
-  page,
-  totalPages,
+  emptyMessage,
+  page = 1,
+  totalPages = 1,
   prevHref,
   nextHref,
-  emptyMessage,
 }: Props) {
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
@@ -90,7 +90,7 @@ export default function OrdersTable({
                       href={`/dashboard/orders/${order.id}`}
                       className="block max-w-[160px] break-all font-mono text-xs font-semibold text-primary hover:underline"
                     >
-                      {order.orderNumber || order.id}
+                      {order.order_number || order.id}
                     </Link>
                   </TableCell>
                   <TableCell>
@@ -124,10 +124,7 @@ export default function OrdersTable({
                     {formatCurrency(order.total)}
                   </TableCell>
                   <TableCell>
-                    <PaymentStatusBadge
-                      method={order.paymentMethod}
-                      status={order.paymentStatus}
-                    />
+                    <PaymentStatusBadge method={order.payment_method} />
                   </TableCell>
                   <TableCell className="text-center">
                     <OrderStatusBadge status={order.status} />
@@ -136,22 +133,17 @@ export default function OrdersTable({
                   <TableCell>
                     <p className="flex items-center gap-1 text-xs text-muted-foreground">
                       <Clock3 className="size-3" />
-                      {formatOrderDate(order.createdAt)}
+                      {formatOrderDate(order.created_at)}
                     </p>
                   </TableCell>
                   <TableCell>
                     <div className="flex min-w-[230px] flex-col items-end gap-2">
-                      <OrderStatusControl
-                        orderId={order.id}
-                        status={order.status}
-                      />
                       <div className="flex flex-wrap items-center justify-end gap-3">
-                        <Link
-                          href={`/dashboard/orders/${order.id}`}
-                          className="text-xs font-semibold text-primary hover:underline"
-                        >
-                          التفاصيل
-                        </Link>
+                        <WhatsAppOrderButton phone={order.customerPhone} />
+                        <MarkDeliveredButton
+                          orderId={order.id}
+                          status={order.status}
+                        />
                       </div>
                     </div>
                   </TableCell>
@@ -168,22 +160,20 @@ export default function OrdersTable({
             الصفحة {page} من {totalPages}
           </p>
           <div className="flex gap-2">
-            {prevHref ? (
-              <Link href={prevHref} aria-label="الصفحة السابقة">
-                <Button size="sm" variant="outline" disabled={!prevHref}>
-                  <ChevronRight className="size-4" />
+            {prevHref && (
+              <Link href={prevHref}>
+                <Button type="button" size="sm" variant="outline">
                   السابق
                 </Button>
               </Link>
-            ) : null}
-            {nextHref ? (
-              <Link href={nextHref} aria-label="الصفحة التالية">
-                <Button size="sm" variant="outline" disabled={!nextHref}>
+            )}
+            {nextHref && (
+              <Link href={nextHref}>
+                <Button type="button" size="sm" variant="outline">
                   التالي
-                  <ChevronLeft className="size-4" />
                 </Button>
               </Link>
-            ) : null}
+            )}
           </div>
         </div>
       )}

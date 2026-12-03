@@ -1,21 +1,12 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import Link from "next/link";
-import { Filter, Search } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import OrdersTable from "@/components/tables/orders/orders-table";
 import {
   getOrdersTableData,
   type OrderFilter,
   type OrdersQuery,
 } from "@/lib/data/orders";
-import {
-  ORDER_STATUS_OPTIONS,
-  statusLabel,
-  PAYMENT_METHOD_LABELS,
-} from "@/lib/order-format";
 
 type SearchParams = {
   q?: string;
@@ -25,6 +16,7 @@ type SearchParams = {
   todayPage?: string;
   tomorrowPage?: string;
   thirdPage?: string;
+  deliveredPage?: string;
   oldPage?: string;
 };
 
@@ -32,6 +24,7 @@ function parseFilter(value: string | undefined): OrderFilter {
   return value === "today" ||
     value === "tomorrow" ||
     value === "third" ||
+    value === "delivered" ||
     value === "old"
     ? value
     : "all";
@@ -68,164 +61,84 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
     today: positiveInt(params.todayPage),
     tomorrow: positiveInt(params.tomorrowPage),
     third: positiveInt(params.thirdPage),
+    delivered: positiveInt(params.deliveredPage),
     old: positiveInt(params.oldPage),
   };
   const data = await getOrdersTableData(query, pages);
 
-  function pageHref(
-    key: "todayPage" | "tomorrowPage" | "thirdPage" | "oldPage",
-    page: number,
-  ) {
-    return buildOrdersUrl({ ...params, ...query, [key]: page });
-  }
-
   const totalPages = (total: number) =>
     Math.max(1, Math.ceil(total / data.pageSize));
+  const pageHref = (
+    key:
+      | "todayPage"
+      | "tomorrowPage"
+      | "thirdPage"
+      | "deliveredPage"
+      | "oldPage",
+    page: number,
+  ) => buildOrdersUrl({ ...params, ...query, [key]: page });
+  const paging = (
+    key:
+      | "todayPage"
+      | "tomorrowPage"
+      | "thirdPage"
+      | "deliveredPage"
+      | "oldPage",
+    total: number,
+    page: number,
+  ) => {
+    const count = totalPages(total);
+    return {
+      page,
+      totalPages: count,
+      prevHref: page > 1 ? pageHref(key, page - 1) : null,
+      nextHref: page < count ? pageHref(key, page + 1) : null,
+    };
+  };
 
   return (
     <main className="space-y-5" dir="rtl">
       <div>
         <h1 className="text-2xl font-bold">الطلبات</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          طلبات التوصيل اليوم والحجوزات القادمة — تاريخ العمل{" "}
-        </p>
       </div>
-
-      <form
-        method="get"
-        className="grid grid-cols-1 gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5"
-      >
-        <div className="flex items-center gap-2 sm:col-span-2">
-          <Search className="size-4 shrink-0 text-muted-foreground" />
-          <Input
-            name="q"
-            defaultValue={query.q}
-            placeholder="رقم الطلب أو اسم العميل أو الهاتف"
-            className="text-right"
-          />
-        </div>
-        <select
-          name="filter"
-          aria-label="نوع الطلب"
-          defaultValue={query.filter}
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-        >
-          <option value="all">كل الأنواع</option>
-          <option value="today">دوناتس النهاردة</option>
-          <option value="tomorrow">حجوزات بكرة</option>
-          <option value="third">اليوم التالت</option>
-          <option value="old">قدمية / غير مصنفة</option>
-        </select>
-        <select
-          name="status"
-          aria-label="حالة الطلب"
-          defaultValue={query.status}
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-        >
-          <option value="">كل الحالات</option>
-          {Array.from(
-            new Set(
-              [...ORDER_STATUS_OPTIONS, query.status].filter(
-                (status): status is string => Boolean(status),
-              ),
-            ),
-          ).map((status) => (
-            <option key={status} value={status}>
-              {statusLabel(status)}
-            </option>
-          ))}
-        </select>
-        <select
-          name="paymentMethod"
-          aria-label="طريقة الدفع"
-          defaultValue={query.paymentMethod}
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-        >
-          <option value="">كل الطرق</option>
-          {Object.entries(PAYMENT_METHOD_LABELS).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <div className="flex gap-2 sm:col-span-2 lg:col-span-5">
-          <Button type="submit" className="flex-1">
-            <Filter className="ml-2 size-4" />
-            تطبيق الفلترة
-          </Button>
-          <Button type="button" variant="outline" asChild className="flex-1">
-            <Link href="/dashboard/orders">إعادة التعيين</Link>
-          </Button>
-        </div>
-      </form>
 
       <OrdersTable
         title="طلبات النهاردة"
         rows={data.today}
         total={data.todayTotal}
-        page={pages.today}
-        totalPages={totalPages(data.todayTotal)}
-        prevHref={
-          pages.today > 1 ? pageHref("todayPage", pages.today - 1) : null
-        }
-        nextHref={
-          pages.today < totalPages(data.todayTotal)
-            ? pageHref("todayPage", pages.today + 1)
-            : null
-        }
         emptyMessage="مفيش طلبات النهاردة."
+        {...paging("todayPage", data.todayTotal, pages.today)}
       />
-
       <OrdersTable
-        title="حجوزات الغد"
+        title="حجوزات بكرة"
         rows={data.tomorrow}
         total={data.tomorrowTotal}
-        page={pages.tomorrow}
-        totalPages={totalPages(data.tomorrowTotal)}
-        prevHref={
-          pages.tomorrow > 1
-            ? pageHref("tomorrowPage", pages.tomorrow - 1)
-            : null
-        }
-        nextHref={
-          pages.tomorrow < totalPages(data.tomorrowTotal)
-            ? pageHref("tomorrowPage", pages.tomorrow + 1)
-            : null
-        }
         emptyMessage="مفيش حجوزات بكرا."
+        {...paging("tomorrowPage", data.tomorrowTotal, pages.tomorrow)}
       />
-
       <OrdersTable
         title="طلبات اليوم التالت"
         rows={data.third}
         total={data.thirdTotal}
-        page={pages.third}
-        totalPages={totalPages(data.thirdTotal)}
-        prevHref={
-          pages.third > 1 ? pageHref("thirdPage", pages.third - 1) : null
-        }
-        nextHref={
-          pages.third < totalPages(data.thirdTotal)
-            ? pageHref("thirdPage", pages.third + 1)
-            : null
-        }
         emptyMessage="مفيض طلبات."
+        {...paging("thirdPage", data.thirdTotal, pages.third)}
       />
-
       <OrdersTable
-        title="طلبات قديمة"
-        rows={data.old}
-        total={data.oldTotal}
-        page={pages.old}
-        totalPages={totalPages(data.oldTotal)}
-        prevHref={pages.old > 1 ? pageHref("oldPage", pages.old - 1) : null}
-        nextHref={
-          pages.old < totalPages(data.oldTotal)
-            ? pageHref("oldPage", pages.old + 1)
-            : null
-        }
-        emptyMessage="لا توجد طلبات قديمة أو غير مصنفة."
+        title="الطلبات اللي اتسلمت"
+        rows={data.delivered}
+        total={data.deliveredTotal}
+        emptyMessage="مفيش طلبات اتسلمت."
+        {...paging("deliveredPage", data.deliveredTotal, pages.delivered)}
       />
+      {data.oldTotal > 0 && (
+        <OrdersTable
+          title="طلبات قديمة / غير مصنفة"
+          rows={data.old}
+          total={data.oldTotal}
+          emptyMessage="لا توجد طلبات قديمة أو غير مصنفة."
+          {...paging("oldPage", data.oldTotal, pages.old)}
+        />
+      )}
     </main>
   );
 }
