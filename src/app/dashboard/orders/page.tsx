@@ -116,13 +116,7 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
         emptyMessage="مفيش حجوزات بكرا."
         {...paging("tomorrowPage", data.tomorrowTotal, pages.tomorrow)}
       />
-      <OrdersTable
-        title="طلبات اليوم التالت"
-        rows={data.third}
-        total={data.thirdTotal}
-        emptyMessage="مفيض طلبات."
-        {...paging("thirdPage", data.thirdTotal, pages.third)}
-      />
+
       <OrdersTable
         title="الطلبات اللي اتسلمت"
         rows={data.delivered}

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
+import { WORKING_DAY_OPTIONS } from "@/lib/store-settings";
 
 type SaveStoreSettingsResult = { error?: string; success?: boolean };
 
@@ -137,6 +138,24 @@ export async function saveStoreSettings(
     deliveryFees[area] = fee;
   }
 
+  const workingDays = formData
+    .getAll("working_days")
+    .filter((value): value is string => typeof value === "string");
+  if (
+    workingDays.length > WORKING_DAY_OPTIONS.length ||
+    workingDays.some((day) => !WORKING_DAY_OPTIONS.includes(day as never))
+  ) {
+    return { error: "أيام العمل غير صحيحة." };
+  }
+
+  const holidays = formData
+    .getAll("holidays")
+    .filter((value): value is string => typeof value === "string")
+    .filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value));
+  if (holidays.length > 60) {
+    return { error: "لا يمكن إضافة أكثر من 60 يوم إجازة." };
+  }
+
   const supabase = await createClient();
   try {
     const { data, error } = await supabase
@@ -159,6 +178,8 @@ export async function saveStoreSettings(
           delivery_fee: Number(deliveryFeeValue),
           delivery_areas: deliveryAreas,
           delivery_fees: deliveryFees,
+          working_days: workingDays,
+          holidays,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "id" },

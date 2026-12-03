@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Clock3 } from "lucide-react";
+import { Clock3, MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -85,10 +85,10 @@ export default function OrdersTable({
             ) : (
               rows.map((order) => (
                 <TableRow key={order.id}>
-                  <TableCell dir="ltr" className="text-left">
+                  <TableCell className="ml-auto">
                     <Link
                       href={`/dashboard/orders/${order.id}`}
-                      className="block max-w-[160px] break-all font-mono text-xs font-semibold text-primary hover:underline"
+                      className="block max-w-[160px] ml-auto break-all font-mono text-xs font-semibold text-primary hover:underline"
                     >
                       {order.order_number || order.id}
                     </Link>
@@ -101,6 +101,17 @@ export default function OrdersTable({
                     >
                       {order.customerPhone}
                     </p>
+                    {order.customerLocationUrl && (
+                      <a
+                        href={order.customerLocationUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <MapPin className="size-3" aria-hidden="true" />
+                        موقع العميل
+                      </a>
+                    )}
                   </TableCell>
                   <TableCell>
                     {order.items.length === 0 ? (

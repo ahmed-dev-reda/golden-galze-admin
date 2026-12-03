@@ -7,6 +7,7 @@ import {
   CircleAlert,
   Clock3,
   DollarSign,
+  MapPin,
   PackageOpen,
   ShoppingBag,
   Wallet,
@@ -52,18 +53,16 @@ async function AdminDashboard() {
     <main className="space-y-6" dir="rtl">
       <div>
         <h1 className="text-2xl font-bold">لوحة التحكم</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          نظرة على تشغيل المتجر ليوم <span dir="ltr">{data.businessDate}</span>{" "}
-          (توقيت القاهرة). الحجوزات لا تُحتسب ضمن مبيعات اليوم.
-        </p>
       </div>
 
-      <section aria-label="مؤشرات اليوم" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section
+        aria-label="مؤشرات اليوم"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
         <InfoCard
           title="قيمة طلبات اليوم"
           icon={DollarSign}
           value={formatCurrency(data.todaySales)}
-          hint="إجمالي total لطلبات dilivery_date = اليوم"
         />
         <InfoCard
           title="طلبات اليوم"
@@ -82,7 +81,10 @@ async function AdminDashboard() {
         />
       </section>
 
-      <section aria-label="مؤشرات إضافية" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section
+        aria-label="مؤشرات إضافية"
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
         <MiniStat
           title="الطلبات المكتملة"
           value={data.completedOrdersCount}
@@ -92,7 +94,6 @@ async function AdminDashboard() {
           title="إجمالي قيمة الطلبات"
           value={formatCurrency(data.totalRevenue)}
           icon={Wallet}
-          hint="مجموع total لكل الطلبات المسجلة"
         />
         <MiniStat
           title="نفد مخزونها اليوم"
@@ -113,7 +114,7 @@ async function AdminDashboard() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base">مخزون اليوم</CardTitle>
             <CardDescription>
-              today_stock هو الكمية المتبقية الفعلية بعد خصم طلبات اليوم.
+              هو الكمية المتبقية الفعلية بعد خصم طلبات اليوم.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -155,7 +156,10 @@ async function AdminDashboard() {
                         </TableCell>
                         <TableCell className="text-center">
                           {product.remaining === null ? (
-                            <Badge variant="outline" className="border-amber-500/60 text-amber-700">
+                            <Badge
+                              variant="outline"
+                              className="border-amber-500/60 text-amber-700"
+                            >
                               لم يُحدد
                             </Badge>
                           ) : product.remaining === 0 ? (
@@ -177,10 +181,15 @@ async function AdminDashboard() {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base">آخر الطلبات</CardTitle>
-              <CardDescription>أحدث الطلبات وأسرع طريقة للوصول إليها.</CardDescription>
+              <CardDescription>
+                أحدث الطلبات وأسرع طريقة للوصول إليها.
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <OrderList orders={data.recentOrders} emptyMessage="لا توجد طلبات حتى الآن." />
+              <OrderList
+                orders={data.recentOrders}
+                emptyMessage="لا توجد طلبات حتى الآن."
+              />
             </CardContent>
           </Card>
 
@@ -188,7 +197,8 @@ async function AdminDashboard() {
             <CardHeader className="pb-3">
               <CardTitle className="text-base">حجوزات الغد</CardTitle>
               <CardDescription>
-                موعد التسليم <span dir="ltr">{data.tomorrowDate}</span> — غير محسوبة ضمن مبيعات اليوم.
+                موعد التسليم <span dir="ltr">{data.tomorrowDate}</span> — غير
+                محسوبة ضمن مبيعات اليوم.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -225,7 +235,9 @@ function MiniStat({
         <p className="text-lg font-bold">{value}</p>
         {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
       </div>
-      <Icon className={alert ? "size-5 text-destructive" : "size-5 text-primary"} />
+      <Icon
+        className={alert ? "size-5 text-destructive" : "size-5 text-primary"}
+      />
     </div>
   );
 }
@@ -244,7 +256,10 @@ function OrderList({
   return (
     <ul className="divide-y">
       {orders.map((order) => (
-        <li key={order.id} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
+        <li
+          key={order.id}
+          className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+        >
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <Link
@@ -256,12 +271,27 @@ function OrderList({
               <span className="text-sm font-medium">{order.customerName}</span>
               <OrderDateGroupBadge group={order.dateGroup} />
             </div>
-            <p className="text-xs text-muted-foreground">
-              {formatOrderDate(order.createdAt)}
-              {showFulfillment && ` · التسليم: ${order.deliveryDate ?? "—"}`}
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <span>
+                {formatOrderDate(order.createdAt)}
+                {showFulfillment && ` · التسليم: ${order.deliveryDate ?? "—"}`}
+              </span>
+              {order.customerLocationUrl && (
+                <a
+                  href={order.customerLocationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                >
+                  <MapPin className="size-3" aria-hidden="true" />
+                  موقع العميل
+                </a>
+              )}
             </p>
           </div>
-          <span className="text-sm font-semibold">{formatCurrency(order.total)}</span>
+          <span className="text-sm font-semibold">
+            {formatCurrency(order.total)}
+          </span>
         </li>
       ))}
     </ul>

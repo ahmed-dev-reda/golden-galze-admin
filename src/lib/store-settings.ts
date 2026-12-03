@@ -14,7 +14,19 @@ export type StoreSettings = {
   delivery_fee: number;
   delivery_areas: string[];
   delivery_fees: Record<string, number>;
+  working_days: string[];
+  holidays: string[];
 };
+
+export const WORKING_DAY_OPTIONS = [
+  "السبت",
+  "الأحد",
+  "الإثنين",
+  "الثلاثاء",
+  "الأربعاء",
+  "الخميس",
+  "الجمعة",
+] as const;
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   facebook_url: "",
@@ -32,4 +44,6 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   delivery_fee: 0,
   delivery_areas: [],
   delivery_fees: {},
+  working_days: [],
+  holidays: [],
 };

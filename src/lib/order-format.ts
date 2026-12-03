@@ -73,6 +73,7 @@ export type AdminOrderRow = {
   customerPhone: string;
   alternatePhone: string;
   address: string;
+  customerLocationUrl: string | null;
   deliveryDate: string | null;
   dateGroup: OrderDateGroup;
   paymentMethod: string;
@@ -226,6 +227,38 @@ export function alternatePhoneOf(row: Record<string, unknown>): string {
 
 export function addressOf(row: Record<string, unknown>): string {
   return firstString(row, ["address"], "—");
+}
+
+const googleMapsUrlPattern =
+  /^https:\/\/www\.google\.com\/maps\?q=(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/;
+
+/**
+ * Only a valid Google Maps coordinates link is rendered as a link.
+ * Anything else is treated as "not provided" to avoid unsafe href values.
+ */
+export function customerLocationUrlOf(
+  row: Record<string, unknown>,
+): string | null {
+  const value = row.customer_location_url;
+  if (typeof value !== "string") return null;
+
+  const match = googleMapsUrlPattern.exec(value.trim());
+  if (!match) return null;
+
+  const latitude = Number(match[1]);
+  const longitude = Number(match[2]);
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return null;
+  }
+
+  return `https://www.google.com/maps?q=${latitude},${longitude}`;
 }
 
 export function notesOf(row: Record<string, unknown>): string {

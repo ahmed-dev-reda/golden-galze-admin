@@ -16,7 +16,10 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { StoreSettings } from "@/lib/store-settings";
+import {
+  WORKING_DAY_OPTIONS,
+  type StoreSettings,
+} from "@/lib/store-settings";
 
 export default function StoreSettingsForm({
   initialSettings,
@@ -64,6 +67,11 @@ export default function StoreSettingsForm({
     initialSettings.delivery_fees,
   );
   const [newArea, setNewArea] = useState("");
+  const [workingDays, setWorkingDays] = useState(
+    initialSettings.working_days,
+  );
+  const [holidays, setHolidays] = useState(initialSettings.holidays);
+  const [newHoliday, setNewHoliday] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const isDirty =
@@ -86,7 +94,9 @@ export default function StoreSettingsForm({
     ) ||
     deliveryAreas.some(
       (area) => deliveryFees[area] !== savedSettings.delivery_fees[area],
-    );
+    ) ||
+    workingDays.join("|") !== savedSettings.working_days.join("|") ||
+    holidays.join("|") !== savedSettings.holidays.join("|");
 
   function addArea() {
     const area = newArea.trim();
@@ -115,6 +125,25 @@ export default function StoreSettingsForm({
     setDeliveryAreas((areas) => [...areas, area]);
     setDeliveryFees((fees) => ({ ...fees, [area]: Number(deliveryFee) }));
     setNewArea("");
+    setError("");
+  }
+
+  function addHoliday() {
+    const date = newHoliday.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setError("اختر تاريخ الإجازة أولًا.");
+      return;
+    }
+    if (holidays.includes(date)) {
+      setError("هذا التاريخ مضاف بالفعل.");
+      return;
+    }
+    if (holidays.length >= 60) {
+      setError("لا يمكن إضافة أكثر من 60 يوم إجازة.");
+      return;
+    }
+    setHolidays((current) => [...current, date].sort());
+    setNewHoliday("");
     setError("");
   }
 
@@ -154,6 +183,8 @@ export default function StoreSettingsForm({
             Number(deliveryFees[area] ?? deliveryFee),
           ]),
         ),
+        working_days: [...workingDays],
+        holidays: [...holidays],
       };
       setSavedSettings(updatedSettings);
       setFacebookUrl(updatedSettings.facebook_url);
@@ -171,6 +202,8 @@ export default function StoreSettingsForm({
       setDeliveryFee(String(updatedSettings.delivery_fee));
       setDeliveryAreas(updatedSettings.delivery_areas);
       setDeliveryFees(updatedSettings.delivery_fees);
+      setWorkingDays(updatedSettings.working_days);
+      setHolidays(updatedSettings.holidays);
       toast("تم حفظ إعدادات المتجر بنجاح.");
       router.refresh();
     } catch {
@@ -518,7 +551,102 @@ export default function StoreSettingsForm({
             </div>
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>أيام العمل والإجازات</CardTitle>
+            <CardDescription>
+              الأيام دي هتظهر في المتجر، والإجازات هتوقف العمل في تواريخ محددة.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <h3 className="mb-2 text-sm font-medium">أيام العمل</h3>
+              <div className="flex flex-wrap gap-3">
+                {WORKING_DAY_OPTIONS.map((day) => {
+                  const checked = workingDays.includes(day);
+                  return (
+                    <label
+                      key={day}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        checked={checked}
+                        disabled={saving}
+                        onChange={() =>
+                          setWorkingDays((current) =>
+                            checked
+                              ? current.filter((item) => item !== day)
+                              : [...current, day],
+                          )
+                        }
+                      />
+                      {day}
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                اليوم غير المحدد هيظهر مشطوب في المتجر.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-sm font-medium">أيام الإجازة</h3>
+              <div className="flex flex-wrap gap-2">
+                {holidays.map((date) => (
+                  <span
+                    key={date}
+                    dir="ltr"
+                    className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs"
+                  >
+                    {date}
+                    <button
+                      type="button"
+                      aria-label={`حذف إجازة ${date}`}
+                      disabled={saving}
+                      onClick={() =>
+                        setHolidays((current) =>
+                          current.filter((item) => item !== date),
+                        )
+                      }
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  type="date"
+                  value={newHoliday}
+                  disabled={saving}
+                  onChange={(event) => setNewHoliday(event.target.value)}
+                  aria-label="تاريخ إجازة جديد"
+                  className="max-w-48"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={addHoliday}
+                >
+                  إضافة
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
+
+      {workingDays.map((day) => (
+        <input key={day} type="hidden" name="working_days" value={day} />
+      ))}
+      {holidays.map((date) => (
+        <input key={date} type="hidden" name="holidays" value={date} />
+      ))}
 
       {error && (
         <p role="alert" className="text-sm text-destructive">

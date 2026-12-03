@@ -21,7 +21,7 @@ export async function getAdminStoreSettings(): Promise<StoreSettings> {
   const { data, error } = await supabase
     .from("store_settings")
     .select(
-      "facebook_url, tiktok_url, instagram_url, youtube_url, store_phone, whatsapp_phone, alternate_contact_phone, cash_on_delivery_enabled, instapay_enabled, instapay_account, ordering_enabled, store_closed_message, delivery_fee, delivery_areas, delivery_fees",
+      "facebook_url, tiktok_url, instagram_url, youtube_url, store_phone, whatsapp_phone, alternate_contact_phone, cash_on_delivery_enabled, instapay_enabled, instapay_account, ordering_enabled, store_closed_message, delivery_fee, delivery_areas, delivery_fees, working_days, holidays",
     )
     .eq("id", true)
     .maybeSingle();
@@ -56,5 +56,11 @@ export async function getAdminStoreSettings(): Promise<StoreSettings> {
         Number(storedFees[area] ?? data.delivery_fee),
       ]),
     ),
+    working_days: isStringArray(data.working_days)
+      ? data.working_days
+      : DEFAULT_STORE_SETTINGS.working_days,
+    holidays: isStringArray(data.holidays)
+      ? data.holidays
+      : DEFAULT_STORE_SETTINGS.holidays,
   };
 }

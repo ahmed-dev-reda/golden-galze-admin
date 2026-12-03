@@ -50,14 +50,10 @@ export function BulkTodayStockForm({
   }
 
   return (
-    <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border bg-muted/30 p-3">
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border bg-muted/30 p-3">
       <div>
         <p className="text-sm font-semibold">
           تحديث مخزون منتجات النهاردة كلها
-        </p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {productCount} منتج · تاريخ <span dir="ltr">{businessDate}</span>{" "}
-          (القاهرة) — الكمية تُطبق على الجميع وتحل محل الكمية الحالية.
         </p>
       </div>
       <div className="mr-auto flex items-center gap-2">

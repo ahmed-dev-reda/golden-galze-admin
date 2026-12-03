@@ -76,6 +76,15 @@ async function OrderDetails({ id }: { id: string }) {
           <Detail label="رقم بديل" value={order.alternatePhone} />
           <Detail label="العنوان" value={order.address} />
           <Detail
+            label="موقع العميل"
+            value={
+              order.customerLocationUrl
+                ? "افتح الموقع على خرائط Google"
+                : "غير محدد"
+            }
+            href={order.customerLocationUrl ?? undefined}
+          />
+          <Detail
             label="نوع الطلب"
             value={DATE_GROUP_LABELS[order.dateGroup]}
           />
@@ -157,10 +166,12 @@ function Detail({
   label,
   value,
   dir,
+  href,
 }: {
   label: string;
   value: string;
   dir?: "ltr";
+  href?: string;
 }) {
   return (
     <div>
@@ -169,7 +180,26 @@ function Detail({
         dir={dir}
         className={`mt-1 text-sm ${dir === "ltr" ? "text-left" : ""}`}
       >
-        {value || "—"}
+        {href ? (
+          <span className="flex flex-col gap-1">
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-primary hover:underline"
+            >
+              {value}
+            </a>
+            <span
+              dir="ltr"
+              className="break-all text-left text-[11px] text-muted-foreground"
+            >
+              {href}
+            </span>
+          </span>
+        ) : (
+          value || "—"
+        )}
       </dd>
     </div>
   );

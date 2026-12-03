@@ -117,11 +117,9 @@ export function TodayStockEditor({
       </div>
 
       <p className="text-[11px] text-muted-foreground">
-       اللي لسه باقي: {unset ? "—" : displayStock} · اللي اتباع: {soldToday}
+        اللي لسه باقي: {unset ? "—" : displayStock} · اللي اتباع: {soldToday}
       </p>
-      <p className="text-[11px] text-muted-foreground">
-        تاريخ المخزون: <span dir="ltr">{businessDate}</span> (القاهرة)
-      </p>
+
       {justSaved && (
         <span role="status" className="text-[11px] text-emerald-700">
           تم الحفظ

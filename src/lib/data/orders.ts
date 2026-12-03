@@ -9,6 +9,7 @@ import {
   amountOf,
   createdAtOf,
   customerIdOf,
+  customerLocationUrlOf,
   customerNameOf,
   customerPhoneOf,
   deliveryDateOf,
@@ -215,6 +216,7 @@ async function decorateMany(
         customerPhone: customerPhoneOf(customer),
         alternatePhone: alternatePhoneOf(customer),
         address: addressOf(customer),
+        customerLocationUrl: customerLocationUrlOf(row),
         deliveryDate: date,
         dateGroup: orderDateGroup(
           row,
