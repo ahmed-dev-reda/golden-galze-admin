@@ -17,6 +17,7 @@ import {
   OrderStatusBadge,
   PaymentStatusBadge,
 } from "@/components/dashboard/order-badges";
+import { OrderAddress } from "@/components/dashboard/order-address";
 import { MarkDeliveredButton } from "@/components/dashboard/mark-delivered-button";
 import { WhatsAppOrderButton } from "@/components/dashboard/whatsapp-order-button";
 import {
@@ -101,6 +102,11 @@ export default function OrdersTable({
                     >
                       {order.customerPhone}
                     </p>
+                    {order.address && order.address !== "—" && (
+                      <div className="mt-1 max-w-[220px]">
+                        <OrderAddress address={order.address} compact />
+                      </div>
+                    )}
                     {order.customerLocationUrl && (
                       <a
                         href={order.customerLocationUrl}

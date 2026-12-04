@@ -15,6 +15,7 @@ import {
   PaymentStatusBadge,
 } from "@/components/dashboard/order-badges";
 import { MarkDeliveredButton } from "@/components/dashboard/mark-delivered-button";
+import { OrderAddress } from "@/components/dashboard/order-address";
 import { WhatsAppOrderButton } from "@/components/dashboard/whatsapp-order-button";
 
 const orderIdPattern =
@@ -74,7 +75,14 @@ async function OrderDetails({ id }: { id: string }) {
           <Detail label="اسم العميل" value={order.customerName} />
           <Detail label="رقم الهاتف" value={order.customerPhone} />
           <Detail label="رقم بديل" value={order.alternatePhone} />
-          <Detail label="العنوان" value={order.address} />
+          <div className="sm:col-span-2 lg:col-span-3">
+            <dt className="text-xs font-semibold text-muted-foreground">
+              العنوان
+            </dt>
+            <dd className="mt-1 rounded-md border bg-muted/30 p-3">
+              <OrderAddress address={order.address} />
+            </dd>
+          </div>
           <Detail
             label="موقع العميل"
             value={

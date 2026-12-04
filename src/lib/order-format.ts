@@ -229,6 +229,67 @@ export function addressOf(row: Record<string, unknown>): string {
   return firstString(row, ["address"], "—");
 }
 
+export type AddressPart = {
+  label: string;
+  value: string;
+};
+
+const addressLabelPattern =
+  /^(العنوان التفصيلي|العنوان|المنطقة|الشارع|العمارة|رقم العمارة|المبنى|الدور|الشقة|علامة مميزة)\s*:\s*(.*)$/;
+
+function splitAddressLine(line: string): AddressPart | null {
+  const match = addressLabelPattern.exec(line.trim());
+  if (!match) return null;
+  return { label: match[1].trim(), value: match[2].trim() };
+}
+
+/**
+ * Turns the stored customer address into labeled rows.
+ * Handles the current `العنوان: الشارع: ...` wrapper, the older
+ * `العنوان: المنطقة: ...` format, and plain unlabeled legacy text.
+ */
+export function parseAddressParts(address: string): AddressPart[] {
+  const text = address.trim();
+  if (!text || text === "—") return [];
+
+  const parts: AddressPart[] = [];
+  const seen = new Set<string>();
+
+  const push = (label: string, value: string) => {
+    const cleanValue = value.trim();
+    if (!cleanValue) return;
+    const key = `${label}:${cleanValue}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    parts.push({ label, value: cleanValue });
+  };
+
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    const outer = splitAddressLine(line);
+    if (!outer) {
+      push("", line);
+      continue;
+    }
+
+    // The RPC wraps the details under "العنوان:". Unwrap a nested label so
+    // each part gets its own row instead of showing "العنوان: الشارع: ...".
+    if (outer.label === "العنوان" && outer.value) {
+      const nested = splitAddressLine(outer.value);
+      if (nested && nested.label !== "العنوان") {
+        push(nested.label, nested.value);
+        continue;
+      }
+    }
+
+    push(outer.label, outer.value);
+  }
+
+  return parts;
+}
+
 const googleMapsUrlPattern =
   /^https:\/\/www\.google\.com\/maps\?q=(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/;
 
