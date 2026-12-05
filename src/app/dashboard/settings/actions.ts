@@ -31,6 +31,21 @@ function isValidOptionalPhone(value: string) {
   return !value || /^[+0-9\s()-]{8,20}$/.test(value);
 }
 
+function isValidOptionalInstapayLink(value: string) {
+  if (!value) return true;
+  if (value.length > 2048) return false;
+  return /^https:\/\/ipn\.eg\/S\/[^\s]+$/i.test(value);
+}
+
+function normalizeInstapayLink(value: string) {
+  const link = value.trim();
+  if (/^ipn\.eg\//i.test(link)) return `https://${link}`;
+  if (/^http:\/\/ipn\.eg\//i.test(link)) {
+    return link.replace(/^http:/i, "https:");
+  }
+  return link;
+}
+
 export async function saveStoreSettings(
   formData: FormData,
 ): Promise<SaveStoreSettingsResult> {
@@ -44,6 +59,10 @@ export async function saveStoreSettings(
   const whatsappPhone = getString(formData, "whatsapp_phone");
   const alternateContactPhone = getString(formData, "alternate_contact_phone");
   const instapayAccount = getString(formData, "instapay_account");
+  const instapayPaymentLinkRaw = getString(
+    formData,
+    "instapay_payment_link",
+  );
   const storeClosedMessage = getString(formData, "store_closed_message");
   const cashEnabledValue = formData.get("cash_on_delivery_enabled");
   const instapayEnabledValue = formData.get("instapay_enabled");
@@ -64,6 +83,7 @@ export async function saveStoreSettings(
     whatsappPhone === null ||
     alternateContactPhone === null ||
     instapayAccount === null ||
+    instapayPaymentLinkRaw === null ||
     storeClosedMessage === null ||
     ![facebookUrl, tiktokUrl, instagramUrl, youtubeUrl].every(
       isValidOptionalUrl,
@@ -71,6 +91,8 @@ export async function saveStoreSettings(
   ) {
     return { error: "يرجى إدخال روابط صحيحة تبدأ بـ http أو https." };
   }
+
+  const instapayPaymentLink = normalizeInstapayLink(instapayPaymentLinkRaw);
 
   if (
     ![cashEnabledValue, instapayEnabledValue, orderingEnabledValue].every(
@@ -80,6 +102,7 @@ export async function saveStoreSettings(
       isValidOptionalPhone,
     ) ||
     instapayAccount.length > 200 ||
+    !isValidOptionalInstapayLink(instapayPaymentLink) ||
     storeClosedMessage.length > 300 ||
     (instapayEnabled && !instapayAccount)
   ) {
@@ -156,6 +179,10 @@ export async function saveStoreSettings(
     return { error: "لا يمكن إضافة أكثر من 60 يوم إجازة." };
   }
 
+  const storedInstapayAccount = instapayPaymentLink
+    ? `${instapayAccount}\n${instapayPaymentLink}`
+    : instapayAccount;
+
   const supabase = await createClient();
   try {
     const { data, error } = await supabase
@@ -172,7 +199,7 @@ export async function saveStoreSettings(
           alternate_contact_phone: alternateContactPhone,
           cash_on_delivery_enabled: cashEnabled,
           instapay_enabled: instapayEnabled,
-          instapay_account: instapayAccount,
+          instapay_account: storedInstapayAccount,
           ordering_enabled: orderingEnabled,
           store_closed_message: storeClosedMessage,
           delivery_fee: Number(deliveryFeeValue),

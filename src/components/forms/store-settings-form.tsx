@@ -51,6 +51,9 @@ export default function StoreSettingsForm({
   const [instapayAccount, setInstapayAccount] = useState(
     initialSettings.instapay_account,
   );
+  const [instapayPaymentLink, setInstapayPaymentLink] = useState(
+    initialSettings.instapay_payment_link,
+  );
   const [orderingEnabled, setOrderingEnabled] = useState(
     initialSettings.ordering_enabled,
   );
@@ -85,6 +88,7 @@ export default function StoreSettingsForm({
     cashEnabled !== savedSettings.cash_on_delivery_enabled ||
     instapayEnabled !== savedSettings.instapay_enabled ||
     instapayAccount.trim() !== savedSettings.instapay_account ||
+    instapayPaymentLink.trim() !== savedSettings.instapay_payment_link ||
     orderingEnabled !== savedSettings.ordering_enabled ||
     storeClosedMessage.trim() !== savedSettings.store_closed_message ||
     Number(deliveryFee) !== savedSettings.delivery_fee ||
@@ -173,6 +177,7 @@ export default function StoreSettingsForm({
         cash_on_delivery_enabled: cashEnabled,
         instapay_enabled: instapayEnabled,
         instapay_account: instapayAccount.trim(),
+        instapay_payment_link: instapayPaymentLink.trim(),
         ordering_enabled: orderingEnabled,
         store_closed_message: storeClosedMessage.trim(),
         delivery_fee: Number(deliveryFee),
@@ -197,6 +202,7 @@ export default function StoreSettingsForm({
       setCashEnabled(updatedSettings.cash_on_delivery_enabled);
       setInstapayEnabled(updatedSettings.instapay_enabled);
       setInstapayAccount(updatedSettings.instapay_account);
+      setInstapayPaymentLink(updatedSettings.instapay_payment_link);
       setOrderingEnabled(updatedSettings.ordering_enabled);
       setStoreClosedMessage(updatedSettings.store_closed_message);
       setDeliveryFee(String(updatedSettings.delivery_fee));
@@ -373,6 +379,29 @@ export default function StoreSettingsForm({
                 required={instapayEnabled}
                 disabled={saving}
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="instapay-payment-link">
+                رابط الدفع InstaPay (اختياري)
+              </Label>
+              <Input
+                id="instapay-payment-link"
+                name="instapay_payment_link"
+                type="text"
+                inputMode="url"
+                dir="ltr"
+                placeholder="https://ipn.eg/S/..."
+                value={instapayPaymentLink}
+                onChange={(event) =>
+                  setInstapayPaymentLink(event.target.value)
+                }
+                maxLength={2048}
+                disabled={saving}
+              />
+              <p className="text-xs text-muted-foreground">
+                انسخه من تطبيق InstaPay (البروفايل ← مشاركة رابط الدفع) عشان
+                العميل يفتح الحساب مباشرة.
+              </p>
             </div>
           </CardContent>
         </Card>

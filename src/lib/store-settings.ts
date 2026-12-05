@@ -9,6 +9,7 @@ export type StoreSettings = {
   cash_on_delivery_enabled: boolean;
   instapay_enabled: boolean;
   instapay_account: string;
+  instapay_payment_link: string;
   ordering_enabled: boolean;
   store_closed_message: string;
   delivery_fee: number;
@@ -39,6 +40,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   cash_on_delivery_enabled: true,
   instapay_enabled: false,
   instapay_account: "",
+  instapay_payment_link: "",
   ordering_enabled: true,
   store_closed_message: "",
   delivery_fee: 0,

@@ -15,6 +15,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * The store keeps the InstaPay number and the optional payment link together in
+ * the existing `instapay_account` column (separated by a newline) so the admin
+ * dashboard does not need a database migration.
+ */
+function splitInstapayAccount(value: string) {
+  const [account = "", ...linkParts] = value.split(/\r?\n/);
+  return {
+    account: account.trim(),
+    link: linkParts.join("\n").trim(),
+  };
+}
+
 export async function getAdminStoreSettings(): Promise<StoreSettings> {
   await requireAdmin();
   const supabase = await createClient();
@@ -34,6 +47,7 @@ export async function getAdminStoreSettings(): Promise<StoreSettings> {
   }
   const areas = data.delivery_areas;
   const storedFees = isRecord(data.delivery_fees) ? data.delivery_fees : {};
+  const instapay = splitInstapayAccount(data.instapay_account);
 
   return {
     facebook_url: data.facebook_url,
@@ -45,7 +59,8 @@ export async function getAdminStoreSettings(): Promise<StoreSettings> {
     alternate_contact_phone: data.alternate_contact_phone,
     cash_on_delivery_enabled: data.cash_on_delivery_enabled,
     instapay_enabled: data.instapay_enabled,
-    instapay_account: data.instapay_account,
+    instapay_account: instapay.account,
+    instapay_payment_link: instapay.link,
     ordering_enabled: data.ordering_enabled,
     store_closed_message: data.store_closed_message,
     delivery_fee: Number(data.delivery_fee),
