@@ -64,6 +64,8 @@ export async function saveStoreSettings(
     "instapay_payment_link",
   );
   const storeClosedMessage = getString(formData, "store_closed_message");
+  const welcomeMessage = getString(formData, "welcome_message");
+  const welcomeParagraph = getString(formData, "welcome_paragraph");
   const cashEnabledValue = formData.get("cash_on_delivery_enabled");
   const instapayEnabledValue = formData.get("instapay_enabled");
   const orderingEnabledValue = formData.get("ordering_enabled");
@@ -85,6 +87,8 @@ export async function saveStoreSettings(
     instapayAccount === null ||
     instapayPaymentLinkRaw === null ||
     storeClosedMessage === null ||
+    welcomeMessage === null ||
+    welcomeParagraph === null ||
     ![facebookUrl, tiktokUrl, instagramUrl, youtubeUrl].every(
       isValidOptionalUrl,
     )
@@ -104,10 +108,15 @@ export async function saveStoreSettings(
     instapayAccount.length > 200 ||
     !isValidOptionalInstapayLink(instapayPaymentLink) ||
     storeClosedMessage.length > 300 ||
+    !welcomeMessage ||
+    welcomeMessage.length > 200 ||
+    !welcomeParagraph ||
+    welcomeParagraph.length > 1000 ||
     (instapayEnabled && !instapayAccount)
   ) {
     return {
-      error: "يرجى مراجعة أرقام التواصل وبيانات InstaPay ورسالة الإغلاق.",
+      error:
+        "يرجى مراجعة نصوص الصفحة الرئيسية وأرقام التواصل وبيانات InstaPay ورسالة الإغلاق.",
     };
   }
 
@@ -190,6 +199,8 @@ export async function saveStoreSettings(
       .upsert(
         {
           id: true,
+          welcome_message: welcomeMessage,
+          welcome_paragraph: welcomeParagraph,
           facebook_url: facebookUrl,
           tiktok_url: tiktokUrl,
           instagram_url: instagramUrl,
@@ -215,6 +226,17 @@ export async function saveStoreSettings(
       .single();
 
     if (error) {
+      const errorText = [error.message, error.details, error.hint]
+        .filter(Boolean)
+        .join(" ");
+      if (/welcome_(message|paragraph)/i.test(errorText)) {
+        console.error("Store settings welcome columns are missing.", error);
+        return {
+          error:
+            "نصوص الصفحة الرئيسية محتاجة تحديث قاعدة البيانات أول مرة. شغّل كود SQL المرفق ثم حاول الحفظ تاني.",
+        };
+      }
+
       console.error("Unable to save store settings.", error);
       return { error: "تعذر حفظ إعدادات المتجر، يرجى المحاولة مرة أخرى." };
     }

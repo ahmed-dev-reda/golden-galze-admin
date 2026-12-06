@@ -1,4 +1,6 @@
 export type StoreSettings = {
+  welcome_message: string;
+  welcome_paragraph: string;
   facebook_url: string;
   tiktok_url: string;
   instagram_url: string;
@@ -30,6 +32,8 @@ export const WORKING_DAY_OPTIONS = [
 ] as const;
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
+  welcome_message: "من هنا",
+  welcome_paragraph: "تقدر تحجز الدونتس اللي بتحبها لبكره 😊",
   facebook_url: "",
   tiktok_url: "",
   instagram_url: "",

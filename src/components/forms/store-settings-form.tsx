@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   WORKING_DAY_OPTIONS,
   type StoreSettings,
@@ -29,6 +30,12 @@ export default function StoreSettingsForm({
   const router = useRouter();
   const { toast } = useToast();
   const [savedSettings, setSavedSettings] = useState(initialSettings);
+  const [welcomeMessage, setWelcomeMessage] = useState(
+    initialSettings.welcome_message,
+  );
+  const [welcomeParagraph, setWelcomeParagraph] = useState(
+    initialSettings.welcome_paragraph,
+  );
   const [facebookUrl, setFacebookUrl] = useState(initialSettings.facebook_url);
   const [tiktokUrl, setTiktokUrl] = useState(initialSettings.tiktok_url);
   const [instagramUrl, setInstagramUrl] = useState(
@@ -78,6 +85,8 @@ export default function StoreSettingsForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const isDirty =
+    welcomeMessage.trim() !== savedSettings.welcome_message ||
+    welcomeParagraph.trim() !== savedSettings.welcome_paragraph ||
     facebookUrl.trim() !== savedSettings.facebook_url ||
     tiktokUrl.trim() !== savedSettings.tiktok_url ||
     instagramUrl.trim() !== savedSettings.instagram_url ||
@@ -167,6 +176,8 @@ export default function StoreSettingsForm({
       }
 
       const updatedSettings = {
+        welcome_message: welcomeMessage.trim(),
+        welcome_paragraph: welcomeParagraph.trim(),
         facebook_url: facebookUrl.trim(),
         tiktok_url: tiktokUrl.trim(),
         instagram_url: instagramUrl.trim(),
@@ -192,6 +203,8 @@ export default function StoreSettingsForm({
         holidays: [...holidays],
       };
       setSavedSettings(updatedSettings);
+      setWelcomeMessage(updatedSettings.welcome_message);
+      setWelcomeParagraph(updatedSettings.welcome_paragraph);
       setFacebookUrl(updatedSettings.facebook_url);
       setTiktokUrl(updatedSettings.tiktok_url);
       setInstagramUrl(updatedSettings.instagram_url);
@@ -224,6 +237,42 @@ export default function StoreSettingsForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>نصوص الصفحة الرئيسية</CardTitle>
+            <CardDescription>
+              الجملتين دول بيظهروا في أعلى الصفحة الرئيسية للمتجر.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="welcome-message">عنوان الصفحة الرئيسية</Label>
+              <Input
+                id="welcome-message"
+                name="welcome_message"
+                value={welcomeMessage}
+                onChange={(event) => setWelcomeMessage(event.target.value)}
+                maxLength={200}
+                required
+                disabled={saving}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="welcome-paragraph">وصف الصفحة الرئيسية</Label>
+              <Textarea
+                id="welcome-paragraph"
+                name="welcome_paragraph"
+                value={welcomeParagraph}
+                onChange={(event) => setWelcomeParagraph(event.target.value)}
+                maxLength={1000}
+                rows={3}
+                required
+                disabled={saving}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>بيانات التواصل</CardTitle>
