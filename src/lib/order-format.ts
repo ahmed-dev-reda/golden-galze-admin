@@ -3,22 +3,17 @@
 /** Known values from the storefront flow; unknown values are shown as-is. */
 export const ORDER_STATUS_OPTIONS = [
   "PENDING",
-  "CONFIRMED",
-  "PREPARING",
   "READY",
-  "OUT_FOR_DELIVERY",
   "DELIVERED",
   "CANCELLED",
 ] as const;
 
 export const ORDER_STATUS_LABELS: Record<string, string> = {
   PENDING: "قيد المراجعة",
-  CONFIRMED: "مؤكدة",
-  PREPARING: "قيد التحضير",
-  READY: "جاهزة",
-  OUT_FOR_DELIVERY: "في طريق التوصيل",
+  READY: "تم التجهيز",
   DELIVERED: "تم التوصيل",
   CANCELLED: "ملغاة",
+  CANCELED: "ملغاة",
 };
 
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {
@@ -89,6 +84,7 @@ export type OrderDateGroup =
   | "tomorrow"
   | "third"
   | "delivered"
+  | "cancelled"
   | "old";
 
 export const DATE_GROUP_LABELS: Record<OrderDateGroup, string> = {
@@ -96,6 +92,7 @@ export const DATE_GROUP_LABELS: Record<OrderDateGroup, string> = {
   tomorrow: "حجز بكرة",
   third: "اليوم التالت",
   delivered: "اتسلمت",
+  cancelled: "ملغاة",
   old: "طلبات عدت / أخرى",
 };
 
@@ -111,6 +108,24 @@ export function statusLabel(status: string) {
   return ORDER_STATUS_LABELS[status] ?? status ?? "—";
 }
 
+const deliveryDayFormatter = new Intl.DateTimeFormat("ar-EG", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+/** Arabic label for a stored `YYYY-MM-DD` date, e.g. "الخميس ١٠ ديسمبر". */
+export function deliveryDateLabel(date: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return date;
+  const asDate = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+  );
+  if (Number.isNaN(asDate.getTime())) return date;
+  return deliveryDayFormatter.format(asDate);
+}
+
 export function paymentMethodLabel(method: string) {
   return PAYMENT_METHOD_LABELS[method] ?? method ?? "—";
 }
@@ -121,7 +136,7 @@ export function paymentStatusLabel(status: string) {
 
 /** Values outside the known set are not hidden or silently changed. */
 export function isActiveStatus(status: string) {
-  return status !== "DELIVERED" && status !== "CANCELLED";
+  return status !== "DELIVERED" && !isCancelledStatus(status);
 }
 
 function firstString(
@@ -181,6 +196,7 @@ export function orderDateGroup(
   tomorrowDate: string,
   thirdDate: string,
 ): OrderDateGroup {
+  if (isCancelledStatus(statusOf(row))) return "cancelled";
   if (statusOf(row) === "DELIVERED") return "delivered";
   const date = deliveryDateOf(row);
   if (date === null || date < businessDate) return "old";
@@ -189,6 +205,12 @@ export function orderDateGroup(
   if (date === thirdDate) return "third";
   // Anything beyond the third day is kept in the last group, never dropped.
   return "old";
+}
+
+/** The stored value can be either spelling; both mean a cancelled order. */
+export function isCancelledStatus(status: string) {
+  const normalized = status.trim().toUpperCase();
+  return normalized === "CANCELLED" || normalized === "CANCELED";
 }
 
 export function statusOf(row: Record<string, unknown>): string {

@@ -4,18 +4,20 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { getAdminOrderDetails } from "@/lib/data/orders";
+import { cairoBusinessDate } from "@/lib/business-date";
 import {
   DATE_GROUP_LABELS,
+  deliveryDateLabel,
   formatCurrency,
   formatOrderDate,
 } from "@/lib/order-format";
 import {
   OrderDateGroupBadge,
-  OrderStatusBadge,
   PaymentStatusBadge,
 } from "@/components/dashboard/order-badges";
-import { MarkDeliveredButton } from "@/components/dashboard/mark-delivered-button";
+import { OrderStatusControl } from "@/components/dashboard/order-status-control";
 import { OrderAddress } from "@/components/dashboard/order-address";
+import { PostponeOrderButton } from "@/components/dashboard/postpone-order-button";
 import { WhatsAppOrderButton } from "@/components/dashboard/whatsapp-order-button";
 
 const orderIdPattern =
@@ -48,6 +50,13 @@ async function OrderDetails({ id }: { id: string }) {
   if (!details) notFound();
   const { order } = details;
 
+  const tomorrowDate = cairoBusinessDate(1);
+  const thirdDate = cairoBusinessDate(2);
+  const postponeOptions = [
+    { value: tomorrowDate, label: `بكرة – ${deliveryDateLabel(tomorrowDate)}` },
+    { value: thirdDate, label: `بعد بكرة – ${deliveryDateLabel(thirdDate)}` },
+  ];
+
   return (
     <main className="space-y-5" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -68,7 +77,7 @@ async function OrderDetails({ id }: { id: string }) {
       <section className="rounded-xl border bg-card p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <OrderDateGroupBadge group={order.dateGroup} />
-          <OrderStatusBadge status={order.status} />
+          <OrderStatusControl orderId={order.id} status={order.status} />
           <PaymentStatusBadge method={order.paymentMethod} />
         </div>
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -124,9 +133,12 @@ async function OrderDetails({ id }: { id: string }) {
           </div>
           <div>
             <div className="max-w-sm space-y-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <WhatsAppOrderButton phone={order.customerPhone} />
-                <MarkDeliveredButton orderId={order.id} status={order.status} />
+                <PostponeOrderButton
+                  orderId={order.id}
+                  options={postponeOptions}
+                />
               </div>
             </div>
           </div>

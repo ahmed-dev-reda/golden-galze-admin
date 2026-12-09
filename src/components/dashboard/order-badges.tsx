@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import {
   DATE_GROUP_LABELS,
+  isCancelledStatus,
   paymentMethodLabel,
 
   statusLabel,
@@ -30,6 +31,9 @@ export function OrderDateGroupBadge({ group }: { group: OrderDateGroup }) {
       <Badge className="bg-emerald-700 text-white">اتسلمت</Badge>
     );
   }
+  if (group === "cancelled") {
+    return <Badge variant="destructive">ملغاة</Badge>;
+  }
   if (group === "old") {
     return (
       <Badge variant="outline" className="border-amber-500/50 text-amber-700">
@@ -44,7 +48,7 @@ export function OrderStatusBadge({ status }: { status: string }) {
   const variant =
     status === "DELIVERED"
       ? "default"
-      : status === "CANCELLED"
+      : isCancelledStatus(status)
         ? "destructive"
         : ["PREPARING", "OUT_FOR_DELIVERY", "READY"].includes(status)
           ? "secondary"

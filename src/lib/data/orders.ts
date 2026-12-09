@@ -15,6 +15,7 @@ import {
   deliveryDateOf,
   hasPaymentProof,
   isActiveStatus,
+  isCancelledStatus,
   notesOf,
   numericOf,
   numericValue,
@@ -46,11 +47,13 @@ export type OrdersTableData = {
   tomorrow: AdminOrderRow[];
   third: AdminOrderRow[];
   delivered: AdminOrderRow[];
+  cancelled: AdminOrderRow[];
   old: AdminOrderRow[];
   todayTotal: number;
   tomorrowTotal: number;
   thirdTotal: number;
   deliveredTotal: number;
+  cancelledTotal: number;
   oldTotal: number;
   pageSize: number;
   businessDate: string;
@@ -297,6 +300,7 @@ export async function getOrdersTableData(
     tomorrow?: number;
     third?: number;
     delivered?: number;
+    cancelled?: number;
     old?: number;
   } = {},
 ): Promise<OrdersTableData> {
@@ -344,6 +348,9 @@ export async function getOrdersTableData(
       if (dateA !== dateB) return dateB.localeCompare(dateA);
       return byCreatedDesc(a, b);
     });
+  const cancelledRows = filtered
+    .filter((row) => group(row) === "cancelled")
+    .sort(byCreatedDesc);
   const oldRows = filtered
     .filter((row) => group(row) === "old")
     .sort((a, b) => {
@@ -361,9 +368,10 @@ export async function getOrdersTableData(
     paginate(tomorrowRows, pages.tomorrow ?? 1, pageSize),
     paginate(thirdRows, pages.third ?? 1, pageSize),
     paginate(deliveredRows, pages.delivered ?? 1, pageSize),
+    paginate(cancelledRows, pages.cancelled ?? 1, pageSize),
     paginate(oldRows, pages.old ?? 1, pageSize),
   ];
-  const [today, tomorrow, third, delivered, old] = await decorateMany(
+  const [today, tomorrow, third, delivered, cancelled, old] = await decorateMany(
     supabase,
     slices,
     customers,
@@ -374,11 +382,13 @@ export async function getOrdersTableData(
     tomorrow,
     third,
     delivered,
+    cancelled,
     old,
     todayTotal: todayRows.length,
     tomorrowTotal: tomorrowRows.length,
     thirdTotal: thirdRows.length,
     deliveredTotal: deliveredRows.length,
+    cancelledTotal: cancelledRows.length,
     oldTotal: oldRows.length,
     pageSize,
     businessDate,
@@ -415,6 +425,11 @@ export async function getAdminDashboardData() {
 
   const sumTotals = (rows: RawRow[]) =>
     rows.reduce((sum, row) => sum + amountOf(row, "total"), 0);
+
+  // Cancelled orders stay visible, but their money is never counted as revenue.
+  const billableOrders = orders.filter(
+    (row) => !isCancelledStatus(statusOf(row)),
+  );
 
   const todayItems = await getOrderItemsForOrders(
     supabase,
@@ -471,7 +486,7 @@ export async function getAdminDashboardData() {
       .length,
     completedOrdersCount: orders.filter((row) => statusOf(row) === "DELIVERED")
       .length,
-    totalRevenue: sumTotals(orders),
+    totalRevenue: sumTotals(billableOrders),
     customerCount: customersResult.count ?? 0,
     outOfStockCount: products.filter((product) => product.remaining === 0)
       .length,

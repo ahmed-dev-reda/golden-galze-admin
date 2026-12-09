@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Skeleton } from "@/components/ui/skeleton";
+import ChangePasswordForm from "@/components/forms/change-password-form";
 import StoreSettingsForm from "@/components/forms/store-settings-form";
 import { getAdminStoreSettings } from "@/lib/data/store-settings";
 
@@ -25,6 +26,7 @@ async function AdminStoreSettingsPage() {
         </p>
       </div>
       <StoreSettingsForm initialSettings={settings} />
+      <ChangePasswordForm />
     </div>
   );
 }

@@ -4,7 +4,11 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
 import { cairoBusinessDate } from "@/lib/business-date";
 import { getOrderItemsForOrders } from "@/lib/data/orders";
-import { deliveryDateOf } from "@/lib/order-format";
+import {
+  deliveryDateOf,
+  isCancelledStatus,
+  statusOf,
+} from "@/lib/order-format";
 
 // Keep these authenticated reads uncached until public product RLS access is verified.
 export async function getAdminProducts() {
@@ -45,7 +49,8 @@ export async function getAdminProductsWithTodaySales() {
   const todayOrderIds = (ordersResult.data ?? [])
     .filter(
       (order) =>
-        deliveryDateOf(order as Record<string, unknown>) === businessDate,
+        deliveryDateOf(order as Record<string, unknown>) === businessDate &&
+        !isCancelledStatus(statusOf(order as Record<string, unknown>)),
     )
     .map((order) => order.id)
     .filter((id): id is string => typeof id === "string");
