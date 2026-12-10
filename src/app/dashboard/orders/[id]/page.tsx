@@ -13,12 +13,14 @@ import {
 } from "@/lib/order-format";
 import {
   OrderDateGroupBadge,
+  OrderStatusBadge,
   PaymentStatusBadge,
 } from "@/components/dashboard/order-badges";
 import { OrderStatusControl } from "@/components/dashboard/order-status-control";
 import { OrderAddress } from "@/components/dashboard/order-address";
 import { PostponeOrderButton } from "@/components/dashboard/postpone-order-button";
 import { WhatsAppOrderButton } from "@/components/dashboard/whatsapp-order-button";
+import { Detail } from "./detail";
 
 const orderIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,7 +79,7 @@ async function OrderDetails({ id }: { id: string }) {
       <section className="rounded-xl border bg-card p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <OrderDateGroupBadge group={order.dateGroup} />
-          <OrderStatusControl orderId={order.id} status={order.status} />
+          <OrderStatusBadge status={order.status} />
           <PaymentStatusBadge method={order.paymentMethod} />
         </div>
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -128,7 +130,7 @@ async function OrderDetails({ id }: { id: string }) {
         <div className="mt-5 grid gap-4 border-t pt-4 sm:grid-cols-2">
           <div>
             <p className="mb-2 text-xs font-semibold text-muted-foreground">
-              تأكيد الدفع
+              تأكيد الطلب
             </p>
           </div>
           <div>
@@ -139,6 +141,7 @@ async function OrderDetails({ id }: { id: string }) {
                   orderId={order.id}
                   options={postponeOptions}
                 />
+                <OrderStatusControl orderId={order.id} status={order.status} />
               </div>
             </div>
           </div>
@@ -179,48 +182,5 @@ async function OrderDetails({ id }: { id: string }) {
         )}
       </section>
     </main>
-  );
-}
-
-function Detail({
-  label,
-  value,
-  dir,
-  href,
-}: {
-  label: string;
-  value: string;
-  dir?: "ltr";
-  href?: string;
-}) {
-  return (
-    <div>
-      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
-      <dd
-        dir={dir}
-        className={`mt-1 text-sm ${dir === "ltr" ? "text-left" : ""}`}
-      >
-        {href ? (
-          <span className="flex flex-col gap-1">
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-primary hover:underline"
-            >
-              {value}
-            </a>
-            <span
-              dir="ltr"
-              className="break-all text-left text-[11px] text-muted-foreground"
-            >
-              {href}
-            </span>
-          </span>
-        ) : (
-          value || "—"
-        )}
-      </dd>
-    </div>
   );
 }

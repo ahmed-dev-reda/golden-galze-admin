@@ -66,6 +66,7 @@ export async function saveStoreSettings(
   const storeClosedMessage = getString(formData, "store_closed_message");
   const welcomeMessage = getString(formData, "welcome_message");
   const welcomeParagraph = getString(formData, "welcome_paragraph");
+  const storeNote = getString(formData, "store_note");
   const cashEnabledValue = formData.get("cash_on_delivery_enabled");
   const instapayEnabledValue = formData.get("instapay_enabled");
   const orderingEnabledValue = formData.get("ordering_enabled");
@@ -74,6 +75,12 @@ export async function saveStoreSettings(
   const orderingEnabled = orderingEnabledValue === "on";
   const deliveryFeeValue = getString(formData, "delivery_fee");
   const deliveryFeesValue = getString(formData, "delivery_fees");
+  const deliveryFeeWaivedValue = formData.get("delivery_fee_waived");
+  const deliveryFeeWaived = deliveryFeeWaivedValue === "on";
+  const freeDeliveryThresholdValue = getString(
+    formData,
+    "free_delivery_threshold",
+  );
   const rawAreas = formData.getAll("delivery_areas");
 
   if (
@@ -89,6 +96,7 @@ export async function saveStoreSettings(
     storeClosedMessage === null ||
     welcomeMessage === null ||
     welcomeParagraph === null ||
+    storeNote === null ||
     ![facebookUrl, tiktokUrl, instagramUrl, youtubeUrl].every(
       isValidOptionalUrl,
     )
@@ -102,6 +110,7 @@ export async function saveStoreSettings(
     ![cashEnabledValue, instapayEnabledValue, orderingEnabledValue].every(
       (value) => value === null || value === "on",
     ) ||
+    (deliveryFeeWaivedValue !== null && deliveryFeeWaivedValue !== "on") ||
     ![storePhone, whatsappPhone, alternateContactPhone].every(
       isValidOptionalPhone,
     ) ||
@@ -112,6 +121,7 @@ export async function saveStoreSettings(
     welcomeMessage.length > 200 ||
     !welcomeParagraph ||
     welcomeParagraph.length > 1000 ||
+    storeNote.length > 300 ||
     (instapayEnabled && !instapayAccount)
   ) {
     return {
@@ -126,6 +136,21 @@ export async function saveStoreSettings(
   ) {
     return { error: "سعر التوصيل يجب أن يكون رقمًا غير سالب وبحد أقصى منزلتين عشريتين." };
   }
+
+  if (
+    freeDeliveryThresholdValue !== null &&
+    freeDeliveryThresholdValue !== "" &&
+    (!/^\d{1,8}(?:\.\d{1,2})?$/.test(freeDeliveryThresholdValue) ||
+      Number(freeDeliveryThresholdValue) <= 0)
+  ) {
+    return {
+      error:
+        "رقم التوصيل المجاني يجب أن يكون رقمًا أكبر من صفر، أو اتركه فاضي لإلغاء الخيار.",
+    };
+  }
+  const freeDeliveryThreshold = freeDeliveryThresholdValue
+    ? Number(freeDeliveryThresholdValue)
+    : null;
 
   const deliveryAreas = rawAreas.map((area) =>
     typeof area === "string" ? area.trim() : "",
@@ -192,6 +217,12 @@ export async function saveStoreSettings(
     ? `${instapayAccount}\n${instapayPaymentLink}`
     : instapayAccount;
 
+  // Waiving keeps the configured prices in the `*_before_waiver` columns while
+  // the live columns hold zeros, so the storefront charges no delivery fee.
+  const zeroDeliveryFees = Object.fromEntries(
+    deliveryAreas.map((area) => [area, 0]),
+  );
+
   const supabase = await createClient();
   try {
     const { data, error } = await supabase
@@ -201,6 +232,7 @@ export async function saveStoreSettings(
           id: true,
           welcome_message: welcomeMessage,
           welcome_paragraph: welcomeParagraph,
+          store_note: storeNote,
           facebook_url: facebookUrl,
           tiktok_url: tiktokUrl,
           instagram_url: instagramUrl,
@@ -213,9 +245,15 @@ export async function saveStoreSettings(
           instapay_account: storedInstapayAccount,
           ordering_enabled: orderingEnabled,
           store_closed_message: storeClosedMessage,
-          delivery_fee: Number(deliveryFeeValue),
+          delivery_fee: deliveryFeeWaived ? 0 : Number(deliveryFeeValue),
           delivery_areas: deliveryAreas,
-          delivery_fees: deliveryFees,
+          delivery_fees: deliveryFeeWaived ? zeroDeliveryFees : deliveryFees,
+          delivery_fee_waived: deliveryFeeWaived,
+          delivery_fee_before_waiver: deliveryFeeWaived
+            ? Number(deliveryFeeValue)
+            : null,
+          delivery_fees_before_waiver: deliveryFeeWaived ? deliveryFees : null,
+          free_delivery_threshold: freeDeliveryThreshold,
           working_days: workingDays,
           holidays,
           updated_at: new Date().toISOString(),
@@ -234,6 +272,30 @@ export async function saveStoreSettings(
         return {
           error:
             "نصوص الصفحة الرئيسية محتاجة تحديث قاعدة البيانات أول مرة. شغّل كود SQL المرفق ثم حاول الحفظ تاني.",
+        };
+      }
+      if (/store_note/i.test(errorText)) {
+        console.error("Store settings note column is missing.", error);
+        return {
+          error:
+            "ملاحظة المتجر محتاجة تحديث قاعدة البيانات أول مرة. شغّل كود SQL المرفق ثم حاول الحفظ تاني.",
+        };
+      }
+      if (/delivery_fee.*waiver|before_waiver/i.test(errorText)) {
+        console.error("Store settings delivery waiver columns are missing.", error);
+        return {
+          error:
+            "خيار إلغاء رسوم التوصيل محتاج تحديث قاعدة البيانات أول مرة. شغّل كود SQL المرفق ثم حاول الحفظ تاني.",
+        };
+      }
+      if (/free_delivery_threshold/i.test(errorText)) {
+        console.error(
+          "Store settings free delivery threshold column is missing.",
+          error,
+        );
+        return {
+          error:
+            "خيار التوصيل المجاني محتاج تحديث قاعدة البيانات أول مرة. شغّل كود SQL المرفق ثم حاول الحفظ تاني.",
         };
       }
 

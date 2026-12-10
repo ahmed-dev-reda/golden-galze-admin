@@ -15,6 +15,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function numericOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 /**
  * The store keeps the InstaPay number and the optional payment link together in
  * the existing `instapay_account` column (separated by a newline) so the admin
@@ -27,9 +33,6 @@ function splitInstapayAccount(value: string) {
     link: linkParts.join("\n").trim(),
   };
 }
-
-const BASE_COLUMNS =
-  "facebook_url, tiktok_url, instagram_url, youtube_url, store_phone, whatsapp_phone, alternate_contact_phone, cash_on_delivery_enabled, instapay_enabled, instapay_account, ordering_enabled, store_closed_message, delivery_fee, delivery_areas, delivery_fees, working_days, holidays";
 
 type StoreSettingsRow = {
   facebook_url: string;
@@ -51,6 +54,11 @@ type StoreSettingsRow = {
   holidays: unknown;
   welcome_message?: string;
   welcome_paragraph?: string;
+  store_note?: string | null;
+  delivery_fee_waived?: boolean | null;
+  delivery_fee_before_waiver?: number | string | null;
+  delivery_fees_before_waiver?: unknown;
+  free_delivery_threshold?: number | string | null;
 };
 
 function readWelcomeText(
@@ -64,30 +72,16 @@ export async function getAdminStoreSettings(): Promise<StoreSettings> {
   await requireAdmin();
   const supabase = await createClient();
 
-  let data: StoreSettingsRow | null = null;
-  let hasWelcomeColumns = true;
-
-  const primary = await supabase
+  // Selecting * keeps the dashboard working before optional columns (welcome
+  // copy, delivery waiver, free-delivery threshold) are added by migrations.
+  const { data: row, error } = await supabase
     .from("store_settings")
-    .select(`${BASE_COLUMNS}, welcome_message, welcome_paragraph`)
+    .select("*")
     .eq("id", true)
     .maybeSingle();
+  if (error) throw error;
 
-  if (primary.error) {
-    // The welcome columns only exist after the database migration runs, so the
-    // dashboard keeps working with the built-in copy until then.
-    hasWelcomeColumns = false;
-    const fallback = await supabase
-      .from("store_settings")
-      .select(BASE_COLUMNS)
-      .eq("id", true)
-      .maybeSingle();
-    if (fallback.error) throw fallback.error;
-    data = fallback.data;
-  } else {
-    data = primary.data;
-  }
-
+  const data = row as unknown as StoreSettingsRow | null;
   if (!data) return DEFAULT_STORE_SETTINGS;
 
   if (!isStringArray(data.delivery_areas)) {
@@ -96,20 +90,31 @@ export async function getAdminStoreSettings(): Promise<StoreSettings> {
   const areas = data.delivery_areas;
   const storedFees = isRecord(data.delivery_fees) ? data.delivery_fees : {};
   const instapay = splitInstapayAccount(data.instapay_account);
+  const waived = data.delivery_fee_waived === true;
+
+  // While fees are waived, the live columns hold zeros for the storefront and
+  // the configured prices stay in the `*_before_waiver` columns.
+  const liveFee = numericOrNull(data.delivery_fee) ?? 0;
+  const feeBeforeWaiver = numericOrNull(data.delivery_fee_before_waiver);
+  const feesBeforeWaiver =
+    waived && isRecord(data.delivery_fees_before_waiver)
+      ? data.delivery_fees_before_waiver
+      : null;
+  const configuredFee = waived ? (feeBeforeWaiver ?? liveFee) : liveFee;
+  const configuredFees = feesBeforeWaiver ?? storedFees;
+  const threshold = numericOrNull(data.free_delivery_threshold);
 
   return {
-    welcome_message: hasWelcomeColumns
-      ? readWelcomeText(
-          data.welcome_message,
-          DEFAULT_STORE_SETTINGS.welcome_message,
-        )
-      : DEFAULT_STORE_SETTINGS.welcome_message,
-    welcome_paragraph: hasWelcomeColumns
-      ? readWelcomeText(
-          data.welcome_paragraph,
-          DEFAULT_STORE_SETTINGS.welcome_paragraph,
-        )
-      : DEFAULT_STORE_SETTINGS.welcome_paragraph,
+    welcome_message: readWelcomeText(
+      data.welcome_message,
+      DEFAULT_STORE_SETTINGS.welcome_message,
+    ),
+    welcome_paragraph: readWelcomeText(
+      data.welcome_paragraph,
+      DEFAULT_STORE_SETTINGS.welcome_paragraph,
+    ),
+    store_note:
+      typeof data.store_note === "string" ? data.store_note.trim() : "",
     facebook_url: data.facebook_url,
     tiktok_url: data.tiktok_url,
     instagram_url: data.instagram_url,
@@ -123,14 +128,13 @@ export async function getAdminStoreSettings(): Promise<StoreSettings> {
     instapay_payment_link: instapay.link,
     ordering_enabled: data.ordering_enabled,
     store_closed_message: data.store_closed_message,
-    delivery_fee: Number(data.delivery_fee),
+    delivery_fee: configuredFee,
     delivery_areas: areas,
     delivery_fees: Object.fromEntries(
-      areas.map((area) => [
-        area,
-        Number(storedFees[area] ?? data.delivery_fee),
-      ]),
+      areas.map((area) => [area, numericOrNull(configuredFees[area]) ?? configuredFee]),
     ),
+    delivery_fee_waived: waived,
+    free_delivery_threshold: threshold !== null && threshold > 0 ? threshold : null,
     working_days: isStringArray(data.working_days)
       ? data.working_days
       : DEFAULT_STORE_SETTINGS.working_days,

@@ -125,6 +125,14 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
         postponeOptions={postponeOptions}
         {...paging("tomorrowPage", data.tomorrowTotal, pages.tomorrow)}
       />
+      <OrdersTable
+        title="حجوزات بعد بكرة"
+        rows={data.third}
+        total={data.thirdTotal}
+        emptyMessage="مفيش حجوزات بعد بكرة."
+        postponeOptions={postponeOptions}
+        {...paging("thirdPage", data.thirdTotal, pages.third)}
+      />
 
       <OrdersTable
         title="الطلبات اللي اتسلمت"

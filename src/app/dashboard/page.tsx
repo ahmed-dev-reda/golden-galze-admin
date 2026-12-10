@@ -178,39 +178,22 @@ async function AdminDashboard() {
           </CardContent>
         </Card>
 
-        <div className="space-y-5">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">آخر الطلبات</CardTitle>
-              <CardDescription>
-                أحدث الطلبات وأسرع طريقة للوصول إليها.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <OrderList
-                orders={data.recentOrders}
-                emptyMessage="لا توجد طلبات حتى الآن."
-              />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">حجوزات الغد</CardTitle>
-              <CardDescription>
-                موعد التسليم <span dir="ltr">{data.tomorrowDate}</span> — غير
-                محسوبة ضمن مبيعات اليوم.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <OrderList
-                orders={data.tomorrowOrders}
-                emptyMessage="لا توجد حجوزات للغد."
-                showFulfillment
-              />
-            </CardContent>
-          </Card>
-        </div>
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">حجوزات بكرا</CardTitle>
+            <CardDescription>
+              موعد التسليم <span dir="ltr">{data.tomorrowDate}</span> — غير
+              محسوبة ضمن مبيعات اليوم.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <OrderList
+              orders={[data.tomorrowOrders].flat()}
+              emptyMessage="مفيش حجوزات بكرا."
+              showFulfillment
+            />
+          </CardContent>
+        </Card>
       </div>
     </main>
   );
@@ -289,7 +272,6 @@ function OrderList({
                 </a>
               )}
             </p>
-           
           </div>
           <span className="text-sm font-semibold">
             {formatCurrency(order.total)}

@@ -104,9 +104,7 @@ export default function ChangePasswordForm() {
               disabled={pending}
               required
             />
-            <p className="text-xs text-muted-foreground">
-              من {MIN_PASSWORD_LENGTH} إلى {MAX_PASSWORD_LENGTH} حرفًا.
-            </p>
+         
           </div>
 
           <div className="space-y-2">

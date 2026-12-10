@@ -14,9 +14,8 @@ export function OrderAddress({ address, compact = false }: Props) {
   }
 
   if (compact) {
-    const text = parts
-      .map((part) => (part.label ? `${part.label}: ${part.value}` : part.value))
-      .join(" · ");
+    const text =
+      `${parts[0].label}: ${parts[0].value}` + (parts.length > 1 ? "..." : "");
 
     return (
       <span className="line-clamp-2 text-xs text-muted-foreground" title={text}>
