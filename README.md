@@ -1,47 +1,255 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🍩 جولدن جليز دونات — لوحة الإدارة
 
-## Getting Started
+لوحة تحكم عربية (RTL) لإدارة متجر **جولدن جليز دونات**: المنتجات والمخزون، الطلبات، العملاء، وإعدادات المتجر.
 
-First, run the development server:
+- **الإدارة:** Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS 4
+- **البيانات:** Supabase (Postgres + RPCs + Storage)
+- **الحالة:** Redux Toolkit
+- **الفورمات:** React Hook Form + Zod
+- **المتجر المرتبط:** [golden-galze](https://github.com/ahmed-dev-reda/golden-galze) — نفس مشروع Supabase
+
+---
+
+## 1) نظرة سريعة
+
+1. الأدمن بيسجّل دخول بحساب Supabase واحد مسموح له (`ADMIN_USER_ID`).
+2. من اللوحة بيضيف/يعدّل الدونات، يرفع الصور، ويحدد **مخزون اليوم**.
+3. الطلبات بتوصل من المتجر وتتجمّع حسب **تاريخ التسليم**.
+4. الأدمن بيغيّر حالة الطلب، يأجّله، أو يعلّمه كمُسلَّم.
+5. من **إعدادات المتجر** بيتحكم في النصوص، التواصل، السوشيال، الدفع، التوصيل، أيام العمل، وإتاحة استقبال الطلبات.
+6. كل التغييرات بتظهر في المتجر فورًا لأن الاتنين على نفس قاعدة البيانات.
+
+---
+
+## 2) التشغيل
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+افتح [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> المتجر بيستخدم نفس البورت افتراضيًا. لو هتشغّل الاتنين مع بعض:
+> `npm run dev -- -p 3001`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### الأوامر
 
-## Learn More
+| الأمر | الوظيفة |
+|---|---|
+| `npm run dev` | سيرفر التطوير |
+| `npm run build` | بناء الإنتاج |
+| `npm run start` | تشغيل نسخة الإنتاج |
+| `npm run lint` | ESLint |
+| `npx tsc --noEmit` | فحص الأنواع |
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 3) متغيرات البيئة
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+أنشئ `.env` (أو `.env.local`) بجوار `package.json`:
 
-## Deploy on Vercel
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+ADMIN_USER_ID=00000000-0000-0000-0000-000000000000
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| المتغير | مطلوب | الاستخدام |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | ✅ | رابط مشروع Supabase |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | ✅ | المفتاح العام (يقبل `NEXT_PUBLIC_SUPABASE_ANON_KEY` كبديل) |
+| `ADMIN_USER_ID` | ✅ | UUID حساب الأدمن الوحيد المسموح له بالدخول |
+| `SUPABASE_SERVICE_ROLE_KEY` | ❌ | غير مستخدم؛ التطبيق بيعمل كل حاجة بجلسة الأدمن وRLS |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-"# golden-galze-admin"
+> ⚠️ ملف `.env` غير متتبَّع في Git. لا تضع أي مفاتيح سرية في كود الواجهة.
 
-## إيصالات التحويل
+---
 
-تُعرض إيصالات InstaPay عبر Server Action بعد التحقق من جلسة الأدمن، وباستخدام جلسة Supabase الحالية وسياسات Storage الخاصة. لا يحتاج التطبيق إلى `SUPABASE_SERVICE_ROLE_KEY`.
+## 4) الصلاحيات والدخول
 
-تُدار أرقام التواصل، وطرق الدفع وبيانات InstaPay، ورسوم ومناطق التوصيل، وإتاحة استقبال الطلبات من صفحة إعدادات المتجر. تُحفظ رسوم المناطق في إعدادات `store_settings` الحالية دون إنشاء جدول جديد.
+- تسجيل الدخول عبر **Supabase Auth** (Email + Password).
+- بعد نجاح الدخول بيتأكد إن `user.id === ADMIN_USER_ID`، وإلا بيسجّل خروجه ويحوّله لـ `/login?error=unauthorized`.
+- `src/proxy.ts` بيحدّث جلسة Supabase على كل Request.
+- كل صفحة وكل Server Action بتبدأ بـ `requireAdmin()` من `src/lib/auth/admin.ts`.
+- تغيير كلمة المرور بيتطلب إدخال كلمة المرور الحالية والتحقق منها أولًا.
 
-جملتا الصفحة الرئيسية (`welcome_message` و`welcome_paragraph`) تُحفظان في عمودين جديدين بجدول `store_settings`، ويقرأهما المتجر عبر دالة `get_storefront_content`. شغّل ملف `supabase/migrations/20261206000000_add_welcome_content.sql` مرة واحدة في Supabase قبل استخدام الحقول الجديدة؛ الداشبورد والمتجر يستخدمان النص الافتراضي لحين تشغيله.
+---
 
-رابط الدفع الاختياري الخاص بـ InstaPay يُحفظ مع رقم الحساب في نفس عمود `instapay_account` مفصولًا بسطر جديد، حتى لا يحتاج المتجر إلى تغيير في قاعدة البيانات. عند وجوده يفتح الضغط على رقم الحساب في صفحة الدفع تطبيق InstaPay على الحساب مباشرة.
+## 5) الصفحات والوظائف
+
+| المسار | الوظيفة |
+|---|---|
+| `/login` | تسجيل دخول الأدمن |
+| `/dashboard` | مؤشرات اليوم + مخزون اليوم + حجوزات بكرة |
+| `/dashboard/products` | إدارة الدونات والمخزون |
+| `/dashboard/orders` | الطلبات مجمّعة حسب تاريخ التسليم |
+| `/dashboard/orders/[id]` | تفاصيل الطلب |
+| `/dashboard/clients` | العملاء والحظر |
+| `/dashboard/clients/blocked` | العملاء المحظورين |
+| `/dashboard/settings` | إعدادات المتجر + كلمة المرور |
+
+### لوحة التحكم
+
+- قيمة طلبات اليوم، عدد طلبات اليوم، حجوزات بكرة، الطلبات النشطة.
+- الطلبات المكتملة، إجمالي الإيرادات، المنتجات الناقصة/غير المحددة المخزون.
+- **الطلبات الملغاة تظهر لكن فلوسها لا تُحسب ضمن الإيرادات.**
+- جدول مخزون اليوم: المحدد = المتبقي + المباع.
+
+### المنتجات
+
+- إضافة/تعديل/حذف دونات.
+- رفع صورة (JPG/PNG/WebP، بحد أقصى 5MB) إلى bucket `donuts`.
+- السعر، التصنيف (`دونات محشي` / `ميني دونات`)، والإتاحة.
+- **مخزون اليوم** فردي أو جماعي، ويُحفظ في `donuts.today_stock` (numeric، و`NULL` يعني غير محدد).
+
+### الطلبات
+
+- تجميع حسب `dilivery_date`: اليوم، بكرة، بعد بكرة، اتسلمت، ملغاة، قديمة/غير مصنفة.
+- بحث بالاسم/الموبايل/الملاحظات، وفلترة بالحالة وطريقة الدفع، وترقيم صفحات مستقل لكل مجموعة.
+- تغيير الحالة: `PENDING` / `READY` / `DELIVERED` / `CANCELLED`.
+- تأجيل التسليم لبكرة أو بعد بكرة فقط (بتوقيت القاهرة).
+- تفاصيل الطلب: العنوان، الأصناف، الدفع، إثبات التحويل، لينك الموقع، واتساب، ونسخ الموقع.
+
+### العملاء
+
+- عرض العملاء وحظر/فك حظر.
+- حظر عميل برقم الموبايل مباشرة.
+- صفحة مستقلة للمحظورين.
+
+### إعدادات المتجر
+
+الكروت مقسّمة ملف لكل كارت في `src/components/forms/store-settings/`:
+
+| الكارت | المحتوى |
+|---|---|
+| نصوص الصفحة الرئيسية | `welcome_message` و`welcome_paragraph` وملاحظة المتجر |
+| بيانات التواصل | أرقام المتجر والواتساب والرقم البديل |
+| منصات التواصل | Facebook / TikTok / Instagram / YouTube |
+| طرق الدفع | الدفع عند الاستلام + InstaPay وحسابه ورابط الدفع |
+| إعدادات التوصيل | رسوم عامة، مناطق وأسعار، إلغاء الرسوم، حد التوصيل المجاني |
+| أيام العمل والإجازات | الأيام المتاحة للحجز وتواريخ الإجازات |
+| إتاحة الطلبات | فتح/غلق استقبال الطلبات ورسالة الإغلاق |
+
+تفاصيل مهمة:
+
+- **إلغاء رسوم التوصيل:** المتجر بيقرأ `delivery_fee = 0`، والقيم الأصلية بتتحفظ في `delivery_fee_before_waiver` و`delivery_fees_before_waiver`.
+- **التوصيل المجاني:** عند وصول `subtotal` للحد المحدد، التوصيل بيبقى مجاني.
+- **رابط InstaPay:** بيتحفظ مع رقم الحساب في نفس عمود `instapay_account` مفصولًا بسطر جديد.
+- لو أعمدة اختيارية لسه مش موجودة في قاعدة البيانات، الحفظ بيرجّع رسالة عربية واضحة بدل خطأ عام.
+
+---
+
+## 6) المعمارية
+
+```text
+src/
+├─ app/
+│  ├─ layout.tsx                 # RTL + الخطوط + Redux + Theme + Toasts
+│  ├─ login/                     # صفحة وأكشن تسجيل الدخول
+│  ├─ actions/auth.ts            # تسجيل الخروج
+│  └─ dashboard/
+│     ├─ page.tsx                # لوحة التحكم
+│     ├─ products/               # صفحة + Server Actions
+│     ├─ orders/                 # صفحة + [id] + Server Actions
+│     ├─ clients/                # صفحة + blocked + Server Actions
+│     └─ settings/               # صفحة + حفظ الإعدادات + كلمة المرور
+├─ components/
+│  ├─ forms/                     # RHF: المنتجات، الدخول، الإعدادات، الباسورد
+│  ├─ tables/                    # جداول المنتجات/الطلبات/العملاء
+│  ├─ dashboard/                 # حالة الطلب، التأجيل، واتساب، العنوان
+│  ├─ layout/                    # الهيدر والسايدبار
+│  ├─ providers/                 # Redux Provider
+│  └─ ui/                        # مكوّنات shadcn/Radix
+├─ lib/
+│  ├─ auth/admin.ts              # requireAdmin
+│  ├─ data/                      # قراءات Supabase للسيرفر
+│  ├─ store/                     # Redux store + slices
+│  ├─ supabase/                  # client/server/middleware/upload
+│  ├─ validations/               # Zod schemas مشتركة
+│  ├─ business-date.ts           # تاريخ القاهرة
+│  ├─ order-format.ts            # الحالات والتجميع والعملات
+│  └─ store-settings.ts          # أنواع وإعدادات افتراضية
+└─ proxy.ts                      # تحديث جلسة Supabase
+```
+
+### Redux
+
+- `products-slice`: قائمة المنتجات، المخزون، والمنتج قيد التعديل.
+- `toast-slice`: رسائل النجاح/الخطأ.
+- الحالة المؤقتة للـ UI (Dialog، Pending، نسخ، إظهار الباسورد) تفضل `useState`.
+
+### Zod + React Hook Form
+
+- نفس الـ schema مستخدمة في الفورم وServer Action.
+- أمثلة: `lib/validations/auth.ts`، `product.ts`، `order.ts`، `stock.ts`، `customer.ts`، `store-settings.ts`.
+- كل رسائل التحقق عربية.
+
+### التواريخ
+
+- كل حسابات اليوم/بكرة/بعد بكرة بتوقيت **`Africa/Cairo`** من السيرفر، وليس توقيت المتصفح.
+- تاريخ التسليم محفوظ في `orders.dilivery_date` كنص `YYYY-MM-DD`.
+
+---
+
+## 7) قاعدة البيانات
+
+### الجداول المستخدمة
+
+| الجدول | الاستخدام |
+|---|---|
+| `donuts` | المنتجات، الصور، السعر، التصنيف، الإتاحة، `today_stock` |
+| `orders` | الطلبات، الحالة، الدفع، تاريخ التسليم، الملاحظات |
+| `order_items` | أصناف الطلب والكميات وأسعار الوحدات |
+| `customers` | بيانات العميل، العنوان، الحظر |
+| `store_settings` | صف واحد `id = true` لكل إعدادات المتجر |
+
+### Storage
+
+- Bucket: **`donuts`** (public) لصور المنتجات.
+- الصورة لازم تكون JPG/PNG/WebP وبحد أقصى 5MB.
+
+### RPCs المستخدمة من المتجر
+
+- `get_storefront_settings`
+- `get_storefront_content`
+- `get_storefront_note`
+- `get_storefront_delivery_threshold`
+- `create_guest_order`
+
+> `store_settings` غير مقروء للـ anon؛ المتجر بيقرأ من الـ RPCs.
+
+---
+
+## 8) النشر
+
+- المشروع متوافق مع Vercel (Next.js).
+- اضبط نفس متغيرات البيئة على بيئة النشر.
+- المتجر المنشور: `https://golden-galze.vercel.app`
+- تأكد إن نطاق Supabase مضاف في `next.config.ts` لصور الـ Storage.
+
+---
+
+## 9) متطلبات قاعدة البيانات (مهم)
+
+بعض الميزات تعتمد على أعمدة/RPCs لازم تكون موجودة في Supabase. لو لسه متطبّقتش:
+
+- `store_settings.store_note`
+- `store_settings.welcome_message` و`welcome_paragraph` (ودالة `get_storefront_content`)
+- `store_settings.delivery_fee_waived`
+- `store_settings.delivery_fee_before_waiver`
+- `store_settings.delivery_fees_before_waiver`
+- `store_settings.free_delivery_threshold`
+- دالة `get_storefront_note`
+- دالة `get_storefront_delivery_threshold`
+
+لحد ما تتشغّل، التطبيق بيشتغل بسلوك احتياطي، والحفظ بيرجّع رسالة واضحة بخصوص الجزء الناقص.
+
+---
+
+## 10) ملاحظات أمان
+
+- مفتاح `service_role` غير مطلوب وغير مستخدم.
+- كل القراءات/الكتابات الحساسة بتحصل بجلسة الأدمن تحت سياسات RLS.
+- صور إثبات InstaPay في المتجر بتتبعت تيليجرام ومش بتتحفظ في Storage.
+- غيّر كلمة مرور الأدمن من صفحة الإعدادات بشكل دوري.
