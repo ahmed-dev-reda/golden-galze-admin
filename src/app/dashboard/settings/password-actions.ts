@@ -2,16 +2,10 @@
 
 import { requireAdmin } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
-
-const MIN_PASSWORD_LENGTH = 8;
-const MAX_PASSWORD_LENGTH = 72;
+import { changePasswordSchema } from "@/lib/validations/auth";
+import { firstZodError } from "@/lib/validations/utils";
 
 type ChangePasswordResult = { error?: string; success?: boolean };
-
-function getPassword(formData: FormData, key: string) {
-  const value = formData.get(key);
-  return typeof value === "string" ? value : null;
-}
 
 /**
  * Changes the signed-in admin password. The current password is verified by a
@@ -22,35 +16,16 @@ export async function changePassword(
 ): Promise<ChangePasswordResult> {
   const user = await requireAdmin();
 
-  const currentPassword = getPassword(formData, "current_password");
-  const newPassword = getPassword(formData, "new_password");
-  const confirmPassword = getPassword(formData, "confirm_password");
+  const parsed = changePasswordSchema.safeParse({
+    currentPassword: formData.get("current_password"),
+    newPassword: formData.get("new_password"),
+    confirmPassword: formData.get("confirm_password"),
+  });
 
-  if (
-    currentPassword === null ||
-    newPassword === null ||
-    confirmPassword === null ||
-    currentPassword.length === 0
-  ) {
-    return { error: "يرجى إدخال كلمة المرور الحالية والجديدة." };
+  if (!parsed.success) {
+    return { error: firstZodError(parsed.error) };
   }
-  if (currentPassword.length > 1024) {
-    return { error: "كلمة المرور الحالية غير صحيحة." };
-  }
-  if (
-    newPassword.length < MIN_PASSWORD_LENGTH ||
-    newPassword.length > MAX_PASSWORD_LENGTH
-  ) {
-    return {
-      error: `كلمة المرور الجديدة يجب أن تكون بين ${MIN_PASSWORD_LENGTH} و${MAX_PASSWORD_LENGTH} حرفًا.`,
-    };
-  }
-  if (newPassword !== confirmPassword) {
-    return { error: "تأكيد كلمة المرور غير مطابق لكلمة المرور الجديدة." };
-  }
-  if (newPassword === currentPassword) {
-    return { error: "كلمة المرور الجديدة يجب أن تختلف عن الحالية." };
-  }
+
   if (!user.email) {
     return { error: "لا يوجد بريد إلكتروني مرتبط بهذا الحساب." };
   }
@@ -59,13 +34,15 @@ export async function changePassword(
 
   const { error: verifyError } = await supabase.auth.signInWithPassword({
     email: user.email,
-    password: currentPassword,
+    password: parsed.data.currentPassword,
   });
   if (verifyError) {
     return { error: "كلمة المرور الحالية غير صحيحة." };
   }
 
-  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.newPassword,
+  });
   if (error) {
     console.error("Unable to update the admin password.", error);
     return { error: "تعذر تغيير كلمة المرور، يرجى المحاولة مرة أخرى." };

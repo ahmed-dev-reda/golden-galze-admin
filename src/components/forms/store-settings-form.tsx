@@ -1,12 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { FormProvider, useForm } from "react-hook-form";
 
 import { saveStoreSettings } from "@/app/dashboard/settings/actions";
-import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import type { StoreSettings } from "@/lib/store-settings";
+import {
+  storeSettingsFormSchema,
+  toStoreSettingsFormValues,
+  type StoreSettingsFormValues,
+} from "@/lib/validations/store-settings";
+
 import { ContactCard } from "./store-settings/contact-card";
 import { DeliveryCard } from "./store-settings/delivery-card";
 import { HomeTextsCard } from "./store-settings/home-texts-card";
@@ -14,12 +21,6 @@ import { OrderingCard } from "./store-settings/ordering-card";
 import { PaymentsCard } from "./store-settings/payments-card";
 import { SocialLinksCard } from "./store-settings/social-links-card";
 import { WorkingDaysCard } from "./store-settings/working-days-card";
-import {
-  StoreSettingsFormContext,
-  draftToSettings,
-  toDraft,
-  type StoreSettingsDraft,
-} from "./store-settings/store-settings-context";
 
 export default function StoreSettingsForm({
   initialSettings,
@@ -28,63 +29,37 @@ export default function StoreSettingsForm({
 }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [savedSettings, setSavedSettings] = useState(() =>
-    draftToSettings(toDraft(initialSettings)),
-  );
-  const [draft, setDraft] = useState<StoreSettingsDraft>(() =>
-    toDraft(initialSettings),
-  );
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
 
-  const normalizedDraft = useMemo(() => draftToSettings(draft), [draft]);
-  const isDirty = useMemo(
-    () =>
-      JSON.stringify(normalizedDraft) !== JSON.stringify(savedSettings),
-    [normalizedDraft, savedSettings],
-  );
+  const form = useForm<StoreSettingsFormValues>({
+    resolver: zodResolver(storeSettingsFormSchema),
+    defaultValues: toStoreSettingsFormValues(initialSettings),
+  });
 
-  function update<K extends keyof StoreSettingsDraft>(
-    key: K,
-    value: StoreSettingsDraft[K],
-  ) {
-    setDraft((current) => ({ ...current, [key]: value }));
-  }
+  const {
+    handleSubmit,
+    reset,
+    formState: { isSubmitting, isDirty, errors },
+  } = form;
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving) return;
-
-    setSaving(true);
-    setError("");
-
+  async function onSubmit(values: StoreSettingsFormValues) {
     try {
-      const result = await saveStoreSettings(new FormData(event.currentTarget));
+      const result = await saveStoreSettings(values);
       if (result.error) {
-        setError(result.error);
         toast(result.error, "error");
         return;
       }
 
-      const normalized = draftToSettings(draft);
-      setSavedSettings(normalized);
-      setDraft(toDraft(normalized));
+      reset(values);
       toast("تم حفظ إعدادات المتجر بنجاح.");
       router.refresh();
     } catch {
-      const message = "تعذر حفظ إعدادات المتجر، يرجى المحاولة مرة أخرى.";
-      setError(message);
-      toast(message, "error");
-    } finally {
-      setSaving(false);
+      toast("تعذر حفظ إعدادات المتجر، يرجى المحاولة مرة أخرى.", "error");
     }
   }
 
   return (
-    <StoreSettingsFormContext.Provider
-      value={{ draft, saving, error, setError, update }}
-    >
-      <form onSubmit={handleSubmit} className="space-y-6">
+    <FormProvider {...form}>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
         <div className="grid gap-6 lg:grid-cols-2">
           <HomeTextsCard />
           <ContactCard />
@@ -95,15 +70,15 @@ export default function StoreSettingsForm({
           <WorkingDaysCard />
         </div>
 
-        {error && (
+        {errors.root?.message && (
           <p role="alert" className="text-sm text-destructive">
-            {error}
+            {errors.root.message}
           </p>
         )}
-        <Button type="submit" disabled={saving || !isDirty}>
-          {saving ? "جارٍ الحفظ..." : "حفظ الإعدادات"}
+        <Button type="submit" disabled={isSubmitting || !isDirty}>
+          {isSubmitting ? "جارٍ الحفظ..." : "حفظ الإعدادات"}
         </Button>
       </form>
-    </StoreSettingsFormContext.Provider>
+    </FormProvider>
   );
 }

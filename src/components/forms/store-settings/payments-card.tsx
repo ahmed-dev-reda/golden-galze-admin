@@ -1,5 +1,7 @@
 "use client";
 
+import { useFormContext } from "react-hook-form";
+
 import {
   Card,
   CardContent,
@@ -9,11 +11,16 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useStoreSettingsForm } from "./store-settings-context";
+import type { StoreSettingsFormValues } from "@/lib/validations/store-settings";
+
+import { FieldError } from "../field-error";
 
 /** Cash on delivery and InstaPay settings. */
 export function PaymentsCard() {
-  const { draft, saving, update } = useStoreSettingsForm();
+  const {
+    register,
+    formState: { errors, isSubmitting },
+  } = useFormContext<StoreSettingsFormValues>();
 
   return (
     <Card>
@@ -27,24 +34,18 @@ export function PaymentsCard() {
         <label className="flex items-center gap-3 text-sm">
           <input
             className="size-4 accent-primary"
-            name="cash_on_delivery_enabled"
             type="checkbox"
-            checked={draft.cashEnabled}
-            onChange={(event) => update("cashEnabled", event.target.checked)}
-            disabled={saving}
+            disabled={isSubmitting}
+            {...register("cashEnabled")}
           />
           الدفع عند الاستلام
         </label>
         <label className="flex items-center gap-3 text-sm">
           <input
             className="size-4 accent-primary"
-            name="instapay_enabled"
             type="checkbox"
-            checked={draft.instapayEnabled}
-            onChange={(event) =>
-              update("instapayEnabled", event.target.checked)
-            }
-            disabled={saving}
+            disabled={isSubmitting}
+            {...register("instapayEnabled")}
           />
           تفعيل InstaPay
         </label>
@@ -52,13 +53,12 @@ export function PaymentsCard() {
           <Label htmlFor="instapay-account">رقم أو بيانات حساب InstaPay</Label>
           <Input
             id="instapay-account"
-            name="instapay_account"
-            value={draft.instapayAccount}
-            onChange={(event) => update("instapayAccount", event.target.value)}
             maxLength={200}
-            required={draft.instapayEnabled}
-            disabled={saving}
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.instapayAccount)}
+            {...register("instapayAccount")}
           />
+          <FieldError message={errors.instapayAccount?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="instapay-payment-link">
@@ -66,18 +66,16 @@ export function PaymentsCard() {
           </Label>
           <Input
             id="instapay-payment-link"
-            name="instapay_payment_link"
             type="text"
             inputMode="url"
             dir="ltr"
             placeholder="https://ipn.eg/S/..."
-            value={draft.instapayPaymentLink}
-            onChange={(event) =>
-              update("instapayPaymentLink", event.target.value)
-            }
             maxLength={2048}
-            disabled={saving}
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.instapayPaymentLink)}
+            {...register("instapayPaymentLink")}
           />
+          <FieldError message={errors.instapayPaymentLink?.message} />
           <p className="text-xs text-muted-foreground">
             انسخه من تطبيق InstaPay (البروفايل ← مشاركة رابط الدفع) عشان العميل
             يفتح الحساب مباشرة.

@@ -1,12 +1,15 @@
 ﻿"use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+
 import { requireAdmin } from "@/lib/auth/admin";
 import { cairoBusinessDate } from "@/lib/business-date";
 import { createClient } from "@/lib/supabase/server";
-
-const ORDER_ID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import {
+  orderStatusRequestSchema,
+  postponeOrderSchema,
+} from "@/lib/validations/order";
+import { firstZodError } from "@/lib/validations/utils";
 
 export async function updateOrderStatus(
   orderId: string,
@@ -14,13 +17,12 @@ export async function updateOrderStatus(
 ): Promise<{ success?: true; error?: string }> {
   await requireAdmin();
 
-  const status = nextStatus.trim().toUpperCase();
-  if (!ORDER_ID_PATTERN.test(orderId)) {
-    return { error: "رقم الطلب غير صالح." };
-  }
-  // Accept the actual stored values instead of assuming a fixed enum.
-  if (!/^[A-Z_]{2,40}$/.test(status)) {
-    return { error: "حالة الطلب غير صالحة." };
+  const parsed = orderStatusRequestSchema.safeParse({
+    orderId,
+    status: nextStatus,
+  });
+  if (!parsed.success) {
+    return { error: firstZodError(parsed.error) };
   }
 
   const supabase = await createClient();
@@ -28,8 +30,8 @@ export async function updateOrderStatus(
   // the updated row back instead of claiming success blindly.
   const { data, error } = await supabase
     .from("orders")
-    .update({ status })
-    .eq("id", orderId)
+    .update({ status: parsed.data.status })
+    .eq("id", parsed.data.orderId)
     .select("id, status");
 
   if (error) {
@@ -37,7 +39,10 @@ export async function updateOrderStatus(
     return { error: "تعذر تحديث حالة الطلب، يرجى المحاولة مرة أخرى." };
   }
   if (!data || data.length === 0) {
-    console.error("Order status update affected no rows (RLS policy?).", orderId);
+    console.error(
+      "Order status update affected no rows (RLS policy?).",
+      parsed.data.orderId,
+    );
     return {
       error:
         "لم يتم تعديل الطلب: صلاحية التعديل على جدول orders غير متاحة (سياسة RLS).",
@@ -47,7 +52,7 @@ export async function updateOrderStatus(
   updateTag("orders");
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/orders");
-  revalidatePath(`/dashboard/orders/${orderId}`);
+  revalidatePath(`/dashboard/orders/${parsed.data.orderId}`);
   return { success: true };
 }
 
@@ -61,21 +66,23 @@ export async function postponeOrderDelivery(
 ): Promise<{ success?: true; error?: string }> {
   await requireAdmin();
 
-  if (!ORDER_ID_PATTERN.test(orderId)) {
-    return { error: "رقم الطلب غير صالح." };
+  const parsed = postponeOrderSchema.safeParse({ orderId, deliveryDate });
+  if (!parsed.success) {
+    return { error: firstZodError(parsed.error) };
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(deliveryDate)) {
-    return { error: "تاريخ التسليم غير صالح." };
-  }
-  if (deliveryDate !== cairoBusinessDate(1) && deliveryDate !== cairoBusinessDate(2)) {
+
+  if (
+    parsed.data.deliveryDate !== cairoBusinessDate(1) &&
+    parsed.data.deliveryDate !== cairoBusinessDate(2)
+  ) {
     return { error: "التأجيل متاح ليوم بكرة أو بعد بكرة فقط." };
   }
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("orders")
-    .update({ dilivery_date: deliveryDate })
-    .eq("id", orderId)
+    .update({ dilivery_date: parsed.data.deliveryDate })
+    .eq("id", parsed.data.orderId)
     .select("id, dilivery_date");
 
   if (error) {
@@ -83,7 +90,10 @@ export async function postponeOrderDelivery(
     return { error: "تعذر تأجيل الطلب، يرجى المحاولة مرة أخرى." };
   }
   if (!data || data.length === 0) {
-    console.error("Order postpone affected no rows (RLS policy?).", orderId);
+    console.error(
+      "Order postpone affected no rows (RLS policy?).",
+      parsed.data.orderId,
+    );
     return {
       error:
         "لم يتم تأجيل الطلب: صلاحية التعديل على جدول orders غير متاحة (سياسة RLS).",
@@ -93,6 +103,6 @@ export async function postponeOrderDelivery(
   updateTag("orders");
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/orders");
-  revalidatePath(`/dashboard/orders/${orderId}`);
+  revalidatePath(`/dashboard/orders/${parsed.data.orderId}`);
   return { success: true };
 }

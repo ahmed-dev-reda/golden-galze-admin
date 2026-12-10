@@ -1,10 +1,19 @@
 "use server";
 
+import { z } from "zod";
 import { revalidatePath } from "next/cache";
+
 import { requireAdmin } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
+import { customerIdSchema, phoneSchema } from "@/lib/validations/customer";
+import { firstZodError } from "@/lib/validations/utils";
 
 type CustomerBlockActionResult = { error?: string };
+
+const blockCustomerSchema = z.object({
+  customerId: customerIdSchema,
+  isBlocked: z.boolean(),
+});
 
 export async function setCustomerBlocked(
   customerId: string,
@@ -12,13 +21,9 @@ export async function setCustomerBlocked(
 ): Promise<CustomerBlockActionResult> {
   await requireAdmin();
 
-  if (
-    typeof customerId !== "string" ||
-    customerId.length === 0 ||
-    customerId.length > 128 ||
-    typeof isBlocked !== "boolean"
-  ) {
-    return { error: "بيانات العميل غير صحيحة." };
+  const parsed = blockCustomerSchema.safeParse({ customerId, isBlocked });
+  if (!parsed.success) {
+    return { error: firstZodError(parsed.error) };
   }
 
   const supabase = await createClient();
@@ -26,8 +31,8 @@ export async function setCustomerBlocked(
   try {
     const { data, error } = await supabase
       .from("customers")
-      .update({ is_blocked: isBlocked })
-      .eq("id", customerId)
+      .update({ is_blocked: parsed.data.isBlocked })
+      .eq("id", parsed.data.customerId)
       .select("id")
       .maybeSingle();
 
@@ -54,10 +59,11 @@ export async function blockCustomerByPhone(
 ): Promise<CustomerBlockActionResult> {
   await requireAdmin();
 
-  const normalizedPhone = typeof phone === "string" ? phone.trim() : "";
-  if (!normalizedPhone || normalizedPhone.length > 32) {
-    return { error: "يرجى إدخال رقم هاتف صحيح." };
+  const parsed = phoneSchema.safeParse(phone);
+  if (!parsed.success) {
+    return { error: firstZodError(parsed.error) };
   }
+  const normalizedPhone = parsed.data;
 
   const supabase = await createClient();
   const { data: customer, error } = await supabase

@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { KeyRound, Loader2 } from "lucide-react";
 
 import { changePassword } from "@/app/dashboard/settings/password-actions";
@@ -15,54 +17,54 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
+import {
+  changePasswordSchema,
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  type ChangePasswordFormValues,
+} from "@/lib/validations/auth";
 
-const MIN_PASSWORD_LENGTH = 8;
-const MAX_PASSWORD_LENGTH = 72;
+import { FieldError } from "./field-error";
 
 export default function ChangePasswordForm() {
   const { toast } = useToast();
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPasswords, setShowPasswords] = useState(false);
-  const [error, setError] = useState("");
-  const [pending, startTransition] = useTransition();
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    setError("");
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<ChangePasswordFormValues>({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: {
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
+  });
 
-    if (!currentPassword) {
-      setError("أدخل كلمة المرور الحالية أولًا.");
-      return;
-    }
-    if (
-      newPassword.length < MIN_PASSWORD_LENGTH ||
-      newPassword.length > MAX_PASSWORD_LENGTH
-    ) {
-      setError(
-        `كلمة المرور الجديدة يجب أن تكون بين ${MIN_PASSWORD_LENGTH} و${MAX_PASSWORD_LENGTH} حرفًا.`,
-      );
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError("تأكيد كلمة المرور غير مطابق لكلمة المرور الجديدة.");
-      return;
-    }
+  async function onSubmit(values: ChangePasswordFormValues) {
+    const formData = new FormData();
+    formData.set("current_password", values.currentPassword);
+    formData.set("new_password", values.newPassword);
+    formData.set("confirm_password", values.confirmPassword);
 
-    const formData = new FormData(event.currentTarget);
-    startTransition(async () => {
+    try {
       const result = await changePassword(formData);
       if (result.error) {
-        setError(result.error);
+        setError("root", { message: result.error });
         return;
       }
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
+
+      reset();
       toast("تم تغيير كلمة المرور بنجاح.");
-    });
+    } catch {
+      setError("root", {
+        message: "تعذر تغيير كلمة المرور، يرجى المحاولة مرة أخرى.",
+      });
+    }
   }
 
   return (
@@ -74,53 +76,53 @@ export default function ChangePasswordForm() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form className="max-w-md space-y-4" onSubmit={handleSubmit} noValidate>
+        <form
+          className="max-w-md space-y-4"
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+        >
           <div className="space-y-2">
             <Label htmlFor="current-password">كلمة المرور الحالية</Label>
             <Input
               id="current-password"
-              name="current_password"
               type={showPasswords ? "text" : "password"}
               autoComplete="current-password"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
               maxLength={1024}
-              disabled={pending}
-              required
+              disabled={isSubmitting}
+              aria-invalid={Boolean(errors.currentPassword)}
+              {...register("currentPassword")}
             />
+            <FieldError message={errors.currentPassword?.message} />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="new-password">كلمة المرور الجديدة</Label>
             <Input
               id="new-password"
-              name="new_password"
               type={showPasswords ? "text" : "password"}
               autoComplete="new-password"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
               minLength={MIN_PASSWORD_LENGTH}
               maxLength={MAX_PASSWORD_LENGTH}
-              disabled={pending}
-              required
+              disabled={isSubmitting}
+              aria-invalid={Boolean(errors.newPassword)}
+              {...register("newPassword")}
             />
-         
+            <FieldError message={errors.newPassword?.message} />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="confirm-password">تأكيد كلمة المرور الجديدة</Label>
             <Input
               id="confirm-password"
-              name="confirm_password"
               type={showPasswords ? "text" : "password"}
               autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
               minLength={MIN_PASSWORD_LENGTH}
               maxLength={MAX_PASSWORD_LENGTH}
-              disabled={pending}
-              required
+              disabled={isSubmitting}
+              aria-invalid={Boolean(errors.confirmPassword)}
+              {...register("confirmPassword")}
             />
+            <FieldError message={errors.confirmPassword?.message} />
           </div>
 
           <label className="flex items-center gap-3 text-sm">
@@ -129,19 +131,15 @@ export default function ChangePasswordForm() {
               type="checkbox"
               checked={showPasswords}
               onChange={(event) => setShowPasswords(event.target.checked)}
-              disabled={pending}
+              disabled={isSubmitting}
             />
             إظهار كلمة المرور
           </label>
 
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
+          <FieldError message={errors.root?.message} />
 
-          <Button type="submit" disabled={pending}>
-            {pending ? (
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
               <KeyRound className="size-4" />

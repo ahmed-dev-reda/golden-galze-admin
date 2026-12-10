@@ -1,7 +1,9 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
 import { useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+
 import { createDonut } from "@/app/dashboard/products/actions";
 import { useToast } from "@/components/ui/toast";
 import type { Donut } from "@/components/tables/products/products-table";
@@ -26,28 +28,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DONUT_CATEGORIES } from "@/lib/donut-categories";
 import {
-  DONUT_CATEGORIES,
-  isDonutCategory,
-  type DonutCategory,
-} from "@/lib/donut-categories";
+  productFormSchema,
+  type ProductFormValues,
+} from "@/lib/validations/product";
 import { CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react";
 
-type DonutForm = {
-  name: string;
-  price: string;
-  todayStock: string;
-  image: File | null;
-  is_available: boolean;
-  category: DonutCategory | "";
-};
+import { FieldError } from "./field-error";
 
-const initialForm: DonutForm = {
+const initialValues: ProductFormValues = {
   name: "",
   price: "",
   todayStock: "",
-  image: null as File | null,
-  is_available: true,
+  image: null,
+  isAvailable: true,
   category: "",
 };
 
@@ -58,101 +53,59 @@ export default function AddDonutDialog({
 }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(initialForm);
-  const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [error, setError] = useState("");
-
   const [preview, setPreview] = useState<string | null>(null);
 
+  const {
+    control,
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<ProductFormValues>({
+    resolver: zodResolver(productFormSchema),
+    defaultValues: initialValues,
+  });
+
+  // Revoke the object URL only after React has swapped to the new preview.
   useEffect(() => {
-    if (!form.image) {
-      setPreview(null);
-      return;
-    }
+    if (!preview) return;
+    return () => URL.revokeObjectURL(preview);
+  }, [preview]);
 
-    const imageUrl = URL.createObjectURL(form.image);
-    setPreview(imageUrl);
-
-    return () => URL.revokeObjectURL(imageUrl);
-  }, [form.image]);
+  function selectImage(file: File | null) {
+    setValue("image", file, { shouldValidate: true, shouldDirty: true });
+    setPreview(file ? URL.createObjectURL(file) : null);
+  }
 
   useEffect(() => {
     if (!success) return;
 
     const timeoutId = window.setTimeout(() => {
       setOpen(false);
-      setForm(initialForm);
-      setError("");
+      reset(initialValues);
       setSuccess(false);
+      setPreview(null);
     }, 1200);
 
     return () => window.clearTimeout(timeoutId);
-  }, [success]);
+  }, [success, reset]);
 
-  function updateForm<K extends keyof typeof initialForm>(
-    key: K,
-    value: (typeof initialForm)[K],
-  ) {
-    setForm((prev) => ({ ...prev, [key]: value }));
-  }
-
-  function resetForm() {
-    setForm(initialForm);
-    setError("");
-    setSuccess(false);
-  }
-
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError("");
-
-    const price = Number(form.price);
-
-    if (!form.name.trim()) {
-      setError("من فضلك أدخل اسم الدونات");
-      return;
+  async function onSubmit(values: ProductFormValues) {
+    const formData = new FormData();
+    formData.set("name", values.name);
+    formData.set("price", values.price);
+    formData.set("today_stock", values.todayStock);
+    formData.set("is_available", String(values.isAvailable));
+    formData.set("category", values.category);
+    if (values.image) {
+      formData.set("image", values.image);
     }
-
-    if (
-      !form.price ||
-      !/^\d{1,8}(?:\.\d{1,2})?$/.test(form.price.trim()) ||
-      price <= 0
-    ) {
-      setError("السعر يجب أن يكون رقمًا أكبر من صفر بحد أقصى منزلتين عشريتين.");
-      return;
-    }
-
-    if (
-      form.todayStock.trim() !== "" &&
-      (!/^\d{1,6}(?:\.\d{1,2})?$/.test(form.todayStock.trim()) ||
-        Number(form.todayStock) > 100000)
-    ) {
-      setError("كمية اليوم يجب أن تكون رقمًا غير سالب وبحد أقصى 100000.");
-      return;
-    }
-
-    if (!isDonutCategory(form.category)) {
-      setError("من فضلك اختر نوع الدونات");
-      return;
-    }
-
-    setLoading(true);
 
     try {
-      const formData = new FormData();
-      formData.set("name", form.name.trim());
-      formData.set("price", String(price));
-      formData.set("today_stock", form.todayStock.trim());
-      formData.set("is_available", String(form.is_available));
-      formData.set("category", form.category);
-      if (form.image) {
-        formData.set("image", form.image);
-      }
-
       const result = await createDonut(formData);
       if ("error" in result) {
-        setError(result.error);
         toast(result.error, "error");
         return;
       }
@@ -161,11 +114,7 @@ export default function AddDonutDialog({
       setSuccess(true);
       toast("تمت إضافة الدونات بنجاح.");
     } catch {
-      const message = "حدث خطأ أثناء إضافة الدونات";
-      setError(message);
-      toast(message, "error");
-    } finally {
-      setLoading(false);
+      toast("حدث خطأ أثناء إضافة الدونات", "error");
     }
   }
 
@@ -173,9 +122,13 @@ export default function AddDonutDialog({
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (loading || success) return;
+        if (isSubmitting || success) return;
         setOpen(value);
-        if (!value) resetForm();
+        if (!value) {
+          reset(initialValues);
+          setSuccess(false);
+          setPreview(null);
+        }
       }}
     >
       <DialogTrigger asChild className="fixed left-10 bottom-10 ">
@@ -196,7 +149,7 @@ export default function AddDonutDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {loading ? (
+        {isSubmitting ? (
           <div
             role="status"
             className="flex min-h-64 flex-col items-center justify-center gap-3"
@@ -220,32 +173,34 @@ export default function AddDonutDialog({
             </p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            className="space-y-5"
+            noValidate
+          >
             <div className="space-y-2">
               <Label htmlFor="donut-name">اسم الدونات</Label>
               <Input
                 id="donut-name"
-                value={form.name}
-                onChange={(e) => updateForm("name", e.target.value)}
                 placeholder="مثال: شوكولاتة"
-                required
+                aria-invalid={Boolean(errors.name)}
+                {...register("name")}
               />
+              <FieldError message={errors.name?.message} />
             </div>
 
-            <div>
-              <div className="space-y-2">
-                <Label htmlFor="donut-price">السعر (جنيه)</Label>
-                <Input
-                  id="donut-price"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={form.price}
-                  onChange={(e) => updateForm("price", e.target.value)}
-                  placeholder="50"
-                  required
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="donut-price">السعر (جنيه)</Label>
+              <Input
+                id="donut-price"
+                type="number"
+                min="0.01"
+                step="0.01"
+                placeholder="50"
+                aria-invalid={Boolean(errors.price)}
+                {...register("price")}
+              />
+              <FieldError message={errors.price?.message} />
             </div>
 
             <div className="space-y-2">
@@ -256,10 +211,11 @@ export default function AddDonutDialog({
                 min="0"
                 step="any"
                 inputMode="decimal"
-                value={form.todayStock}
-                onChange={(e) => updateForm("todayStock", e.target.value)}
                 placeholder="اتركه فارغًا إذا لم يُحدد"
+                aria-invalid={Boolean(errors.todayStock)}
+                {...register("todayStock")}
               />
+              <FieldError message={errors.todayStock?.message} />
               <p className="text-xs text-muted-foreground">
                 الصفر مسموح. يمكنك تعديل الكمية لاحقًا من جدول المنتجات.
               </p>
@@ -267,23 +223,25 @@ export default function AddDonutDialog({
 
             <div className="space-y-2">
               <Label htmlFor="donut-category">نوع الدونات</Label>
-              <Select
-                value={form.category}
-                onValueChange={(value) => {
-                  if (isDonutCategory(value)) updateForm("category", value);
-                }}
-              >
-                <SelectTrigger id="donut-category" className="w-full">
-                  <SelectValue placeholder="اختر النوع" />
-                </SelectTrigger>
-                <SelectContent>
-                  {DONUT_CATEGORIES.map((category) => (
-                    <SelectItem key={category} value={category}>
-                      {category}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Controller
+                control={control}
+                name="category"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="donut-category" className="w-full">
+                      <SelectValue placeholder="اختر النوع" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DONUT_CATEGORIES.map((category) => (
+                        <SelectItem key={category} value={category}>
+                          {category}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              <FieldError message={errors.category?.message} />
             </div>
 
             <div className="space-y-2">
@@ -294,11 +252,12 @@ export default function AddDonutDialog({
                   id="donut-image"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) =>
-                    updateForm("image", e.target.files?.[0] ?? null)
+                  onChange={(event) =>
+                    selectImage(event.target.files?.[0] ?? null)
                   }
                 />
               )}
+              <FieldError message={errors.image?.message} />
 
               <p className="text-xs text-muted-foreground">
                 JPG أو PNG أو WebP - بحد أقصى 5MB
@@ -315,7 +274,7 @@ export default function AddDonutDialog({
 
                   <button
                     type="button"
-                    onClick={() => updateForm("image", null)}
+                    onClick={() => selectImage(null)}
                     className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-white"
                     aria-label="حذف الصورة"
                   >
@@ -333,27 +292,31 @@ export default function AddDonutDialog({
                 </p>
               </div>
 
-              <Switch
-                id="donut-available"
-                checked={form.is_available}
-                onCheckedChange={(value) => updateForm("is_available", value)}
+              <Controller
+                control={control}
+                name="isAvailable"
+                render={({ field }) => (
+                  <Switch
+                    id="donut-available"
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                )}
               />
             </div>
-
-            {error && <p className="text-sm text-destructive">{error}</p>}
 
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setOpen(false)}
-                disabled={loading}
+                disabled={isSubmitting}
               >
                 إلغاء
               </Button>
 
-              <Button type="submit" disabled={loading}>
-                {loading ? "جاري الإضافة..." : "إضافة الدونات"}
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "جاري الإضافة..." : "إضافة الدونات"}
               </Button>
             </div>
           </form>

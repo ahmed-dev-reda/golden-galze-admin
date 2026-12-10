@@ -1,9 +1,7 @@
 import { LockKeyhole } from "lucide-react";
 import { Suspense } from "react";
 
-import LoginSubmitButton from "@/components/login-submit-button";
-import { Input } from "@/components/ui/input";
-import { login } from "./actions";
+import LoginForm from "@/components/forms/login-form";
 import {
   Card,
   CardContent,
@@ -58,45 +56,15 @@ async function LoginPageContent({
         </CardHeader>
 
         <CardContent>
-          <form action={login} className="space-y-4">
-            <div className="space-y-2">
-              <label htmlFor="email" className="text-sm font-medium">
-                البريد الإلكتروني
-              </label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="admin@example.com"
-                autoComplete="username"
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="password" className="text-sm font-medium">
-                كلمة المرور
-              </label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                placeholder="أدخل كلمة المرور"
-                autoComplete="current-password"
-                required
-              />
-            </div>
-
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error === "unauthorized"
+          <LoginForm
+            errorMessage={
+              error
+                ? error === "unauthorized"
                   ? "هذا الحساب غير مصرح له بالدخول."
-                  : "البريد الإلكتروني أو كلمة المرور غير صحيحة."}
-              </p>
-            )}
-
-            <LoginSubmitButton />
-          </form>
+                  : "البريد الإلكتروني أو كلمة المرور غير صحيحة."
+                : undefined
+            }
+          />
         </CardContent>
       </Card>
     </main>

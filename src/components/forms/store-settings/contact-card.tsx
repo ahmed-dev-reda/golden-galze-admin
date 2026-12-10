@@ -1,5 +1,7 @@
 "use client";
 
+import { useFormContext } from "react-hook-form";
+
 import {
   Card,
   CardContent,
@@ -9,11 +11,16 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useStoreSettingsForm } from "./store-settings-context";
+import type { StoreSettingsFormValues } from "@/lib/validations/store-settings";
+
+import { FieldError } from "../field-error";
 
 /** Phone numbers shown in the storefront. */
 export function ContactCard() {
-  const { draft, saving, update } = useStoreSettingsForm();
+  const {
+    register,
+    formState: { errors, isSubmitting },
+  } = useFormContext<StoreSettingsFormValues>();
 
   return (
     <Card>
@@ -28,25 +35,25 @@ export function ContactCard() {
           <Label htmlFor="store-phone">رقم المتجر</Label>
           <Input
             id="store-phone"
-            name="store_phone"
             type="tel"
             dir="ltr"
-            value={draft.storePhone}
-            onChange={(event) => update("storePhone", event.target.value)}
-            disabled={saving}
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.storePhone)}
+            {...register("storePhone")}
           />
+          <FieldError message={errors.storePhone?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="whatsapp-phone">رقم WhatsApp</Label>
           <Input
             id="whatsapp-phone"
-            name="whatsapp_phone"
             type="tel"
             dir="ltr"
-            value={draft.whatsappPhone}
-            onChange={(event) => update("whatsappPhone", event.target.value)}
-            disabled={saving}
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.whatsappPhone)}
+            {...register("whatsappPhone")}
           />
+          <FieldError message={errors.whatsappPhone?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="alternate-contact-phone">
@@ -54,15 +61,13 @@ export function ContactCard() {
           </Label>
           <Input
             id="alternate-contact-phone"
-            name="alternate_contact_phone"
             type="tel"
             dir="ltr"
-            value={draft.alternateContactPhone}
-            onChange={(event) =>
-              update("alternateContactPhone", event.target.value)
-            }
-            disabled={saving}
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.alternateContactPhone)}
+            {...register("alternateContactPhone")}
           />
+          <FieldError message={errors.alternateContactPhone?.message} />
         </div>
       </CardContent>
     </Card>

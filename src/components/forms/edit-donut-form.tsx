@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Trash2 } from "lucide-react";
 
@@ -20,6 +22,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DONUT_CATEGORIES, isDonutCategory } from "@/lib/donut-categories";
+import {
+  editProductFormSchema,
+  type EditProductFormValues,
+} from "@/lib/validations/product";
 
 import {
   Dialog,
@@ -31,12 +37,29 @@ import {
 import Link from "next/link";
 import type { Donut } from "@/components/tables/products/products-table";
 
+import { FieldError } from "./field-error";
+
 type Props = {
   donut: Donut;
   mode?: "modal" | "page";
   onClose?: () => void;
   onUpdated?: (product: Donut) => void;
 };
+
+function toFormValues(donut: Donut): EditProductFormValues {
+  return {
+    name: donut.name ?? "",
+    price: String(donut.price ?? ""),
+    todayStock:
+      donut.today_stock === null || donut.today_stock === undefined
+        ? ""
+        : String(donut.today_stock),
+    image: null,
+    imageUrl: donut.image_url ?? null,
+    isAvailable: donut.is_available,
+    category: isDonutCategory(donut.category) ? donut.category : "",
+  };
+}
 
 export default function EditDonutForm({
   donut,
@@ -48,122 +71,62 @@ export default function EditDonutForm({
   const { toast } = useToast();
 
   const [open, setOpen] = useState(mode === "modal");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  const [form, setForm] = useState({
-    name: donut.name ?? "",
-
-    price: String(donut.price ?? ""),
-    todayStock:
-      donut.today_stock === null || donut.today_stock === undefined
-        ? ""
-        : String(donut.today_stock),
-
-    image: null as File | null,
-    image_url: donut.image_url,
-    is_available: donut.is_available,
-    category: isDonutCategory(donut.category) ? donut.category : "",
-  });
-
   const [preview, setPreview] = useState<string | null>(null);
 
+  const {
+    control,
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<EditProductFormValues>({
+    resolver: zodResolver(editProductFormSchema),
+    defaultValues: toFormValues(donut),
+  });
+
+  const imageUrl = useWatch({ control, name: "imageUrl" });
+  const name = useWatch({ control, name: "name" });
+
+  // Revoke the object URL only after React has swapped to the new preview.
   useEffect(() => {
-    if (!form.image) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setPreview(null);
-      return;
-    }
+    if (!preview) return;
+    return () => URL.revokeObjectURL(preview);
+  }, [preview]);
 
-    const url = URL.createObjectURL(form.image);
-    setPreview(url);
-
-    return () => URL.revokeObjectURL(url);
-  }, [form.image]);
-
-  function updateForm<K extends keyof typeof form>(
-    key: K,
-    value: (typeof form)[K],
-  ) {
-    setForm((prev) => ({ ...prev, [key]: value }));
-  }
-
-  function resetForm() {
-    setForm({
-      name: donut.name ?? "",
-      price: String(donut.price ?? ""),
-      todayStock:
-        donut.today_stock === null || donut.today_stock === undefined
-          ? ""
-          : String(donut.today_stock),
-      image: null,
-      image_url: donut.image_url,
-      is_available: donut.is_available,
-      category: isDonutCategory(donut.category) ? donut.category : "",
-    });
-
-    setError("");
+  function selectImage(file: File | null) {
+    setValue("image", file, { shouldValidate: true, shouldDirty: true });
+    setPreview(file ? URL.createObjectURL(file) : null);
   }
 
   function handleClose() {
-    if (loading) return;
+    if (isSubmitting) return;
 
     setOpen(false);
-    resetForm();
+    reset(toFormValues(donut));
+    setPreview(null);
 
     if (mode === "modal") {
       onClose?.();
     }
   }
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError("");
-
-    const price = Number(form.price);
-
-    if (!form.name.trim()) {
-      setError("من فضلك أدخل اسم الدونات");
-      return;
+  async function onSubmit(values: EditProductFormValues) {
+    const formData = new FormData();
+    formData.set("id", donut.id);
+    formData.set("name", values.name);
+    formData.set("price", values.price);
+    formData.set("today_stock", values.todayStock);
+    formData.set("is_available", String(values.isAvailable));
+    formData.set("category", values.category);
+    formData.set("remove_image", String(values.imageUrl === null));
+    if (values.image) {
+      formData.set("image", values.image);
     }
-
-    if (!form.price || !/^\d{1,8}(?:\.\d{1,2})?$/.test(form.price.trim()) || price <= 0) {
-      setError("السعر يجب أن يكون رقمًا أكبر من صفر بحد أقصى منزلتين عشريتين.");
-      return;
-    }
-
-    if (
-      form.todayStock.trim() !== "" &&
-      (!/^\d{1,6}(?:\.\d{1,2})?$/.test(form.todayStock.trim()) ||
-        Number(form.todayStock) > 100000)
-    ) {
-      setError("كمية اليوم يجب أن تكون رقمًا غير سالب وبحد أقصى 100000.");
-      return;
-    }
-
-    if (!isDonutCategory(form.category)) {
-      setError("من فضلك اختر نوع الدونات");
-      return;
-    }
-
-    setLoading(true);
 
     try {
-      const formData = new FormData();
-      formData.set("id", donut.id);
-      formData.set("name", form.name.trim());
-      formData.set("price", String(price));
-      formData.set("today_stock", form.todayStock.trim());
-      formData.set("is_available", String(form.is_available));
-      formData.set("category", form.category);
-      formData.set("remove_image", String(form.image_url === null));
-      if (form.image) {
-        formData.set("image", form.image);
-      }
-
       const result = await updateDonut(formData);
       if ("error" in result) {
-        setError(result.error);
         toast(result.error, "error");
         return;
       }
@@ -176,38 +139,36 @@ export default function EditDonutForm({
         router.push("/dashboard/products");
       }
     } catch {
-      const message = "حدث خطأ أثناء تعديل الدونات";
-      setError(message);
-      toast(message, "error");
-    } finally {
-      setLoading(false);
+      toast("حدث خطأ أثناء تعديل الدونات", "error");
     }
   }
 
-  const imagePreview = preview ?? form.image_url;
+  const imagePreview = preview ?? imageUrl;
 
   const formContent = (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       <div className="space-y-2">
-        <Label>اسم الدونات</Label>
+        <Label htmlFor="edit-donut-name">اسم الدونات</Label>
         <Input
-          value={form.name}
-          onChange={(e) => updateForm("name", e.target.value)}
+          id="edit-donut-name"
           placeholder="مثال: Chocolate Donut"
-          required
+          aria-invalid={Boolean(errors.name)}
+          {...register("name")}
         />
+        <FieldError message={errors.name?.message} />
       </div>
 
       <div className="space-y-2">
-        <Label>السعر</Label>
+        <Label htmlFor="edit-donut-price">السعر</Label>
         <Input
+          id="edit-donut-price"
           type="number"
           min="0.01"
           step="0.01"
-          value={form.price}
-          onChange={(e) => updateForm("price", e.target.value)}
-          required
+          aria-invalid={Boolean(errors.price)}
+          {...register("price")}
         />
+        <FieldError message={errors.price?.message} />
       </div>
 
       <div className="space-y-2">
@@ -218,10 +179,11 @@ export default function EditDonutForm({
           min="0"
           step="any"
           inputMode="decimal"
-          value={form.todayStock}
-          onChange={(e) => updateForm("todayStock", e.target.value)}
           placeholder="اتركه فارغًا إذا لم يُحدد"
+          aria-invalid={Boolean(errors.todayStock)}
+          {...register("todayStock")}
         />
+        <FieldError message={errors.todayStock?.message} />
         <p className="text-xs text-muted-foreground">
           الصفر مسموح. القيمة الفارغة تعني أنه لم يُحدد مخزون لهذا اليوم.
         </p>
@@ -229,34 +191,36 @@ export default function EditDonutForm({
 
       <div className="space-y-2">
         <Label htmlFor="edit-donut-category">نوع الدونات</Label>
-        <Select
-          value={form.category}
-          onValueChange={(value) => {
-            if (isDonutCategory(value)) updateForm("category", value);
-          }}
-        >
-          <SelectTrigger id="edit-donut-category" className="w-full">
-            <SelectValue placeholder="اختر النوع" />
-          </SelectTrigger>
-          <SelectContent>
-            {DONUT_CATEGORIES.map((category) => (
-              <SelectItem key={category} value={category}>
-                {category}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Controller
+          control={control}
+          name="category"
+          render={({ field }) => (
+            <Select value={field.value} onValueChange={field.onChange}>
+              <SelectTrigger id="edit-donut-category" className="w-full">
+                <SelectValue placeholder="اختر النوع" />
+              </SelectTrigger>
+              <SelectContent>
+                {DONUT_CATEGORIES.map((category) => (
+                  <SelectItem key={category} value={category}>
+                    {category}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+        <FieldError message={errors.category?.message} />
       </div>
 
       <div className="space-y-2">
-        <Label>صورة الدونات</Label>
+        <Label htmlFor="edit-donut-image">صورة الدونات</Label>
 
         {imagePreview && (
           <div className="relative w-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={imagePreview}
-              alt={form.name}
+              alt={name}
               className="w-full rounded-lg object-cover"
             />
 
@@ -266,8 +230,9 @@ export default function EditDonutForm({
               size="icon"
               className="absolute -right-2 -top-2 h-7 w-7"
               onClick={() => {
-                updateForm("image", null);
-                updateForm("image_url", null);
+                setValue("image", null, { shouldDirty: true });
+                setValue("imageUrl", null, { shouldDirty: true });
+                setPreview(null);
               }}
             >
               <Trash2 className="h-4 w-4" />
@@ -276,24 +241,33 @@ export default function EditDonutForm({
         )}
 
         <Input
+          id="edit-donut-image"
           type="file"
           accept="image/png,image/jpeg,image/webp"
-          onChange={(e) => updateForm("image", e.target.files?.[0] ?? null)}
+          onChange={(event) =>
+            selectImage(event.target.files?.[0] ?? null)
+          }
         />
+        <FieldError message={errors.image?.message} />
       </div>
 
       <div className="flex items-center justify-between">
-        <Label>متاح للبيع</Label>
-        <Switch
-          checked={form.is_available}
-          onCheckedChange={(checked) => updateForm("is_available", checked)}
+        <Label htmlFor="edit-donut-available">متاح للبيع</Label>
+        <Controller
+          control={control}
+          name="isAvailable"
+          render={({ field }) => (
+            <Switch
+              id="edit-donut-available"
+              checked={field.value}
+              onCheckedChange={field.onChange}
+            />
+          )}
         />
       </div>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-
-      <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? "جاري الحفظ..." : "حفظ التغييرات"}
+      <Button type="submit" className="w-full" disabled={isSubmitting}>
+        {isSubmitting ? "جاري الحفظ..." : "حفظ التغييرات"}
       </Button>
     </form>
   );
@@ -322,18 +296,18 @@ export default function EditDonutForm({
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (!value && !loading) handleClose();
+        if (!value && !isSubmitting) handleClose();
       }}
     >
       <DialogContent
         dir="rtl"
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[400px]"
-        showCloseButton={!loading}
+        showCloseButton={!isSubmitting}
         onEscapeKeyDown={(event) => {
-          if (loading) event.preventDefault();
+          if (isSubmitting) event.preventDefault();
         }}
         onInteractOutside={(event) => {
-          if (loading) event.preventDefault();
+          if (isSubmitting) event.preventDefault();
         }}
         onCloseAutoFocus={(e) => e.preventDefault()}
       >

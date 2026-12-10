@@ -1,20 +1,17 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
-export async function login(formData: FormData) {
-  const emailValue = formData.get("email");
-  const passwordValue = formData.get("password");
+import { createClient } from "@/lib/supabase/server";
+import { loginSchema } from "@/lib/validations/auth";
 
-  if (
-    typeof emailValue !== "string" ||
-    typeof passwordValue !== "string" ||
-    emailValue.trim().length > 254 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue.trim()) ||
-    passwordValue.length === 0 ||
-    passwordValue.length > 1024
-  ) {
+export async function login(formData: FormData) {
+  const parsed = loginSchema.safeParse({
+    email: formData.get("email"),
+    password: formData.get("password"),
+  });
+
+  if (!parsed.success) {
     redirect("/login?error=invalid");
   }
 
@@ -26,8 +23,8 @@ export async function login(formData: FormData) {
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({
-    email: emailValue.trim(),
-    password: passwordValue,
+    email: parsed.data.email,
+    password: parsed.data.password,
   });
 
   if (error || !data.user) {

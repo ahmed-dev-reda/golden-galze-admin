@@ -1,56 +1,75 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { Loader2, RefreshCw } from "lucide-react";
+
 import { setAllDonutsTodayStock } from "@/app/dashboard/products/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
-import { numericValue } from "@/lib/order-format";
+import { useAppDispatch } from "@/lib/store";
+import { setAllProductStocks } from "@/lib/store/products-slice";
+import { stockFormSchema, type StockFormValues } from "@/lib/validations/stock";
+
+import { FieldError } from "@/components/forms/field-error";
 
 export function BulkTodayStockForm({
   productCount,
   businessDate,
-  onUpdated,
 }: {
   productCount: number;
   businessDate: string;
-  onUpdated?: (stock: number) => void;
 }) {
+  void productCount;
+  void businessDate;
+
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const { toast } = useToast();
-  const [value, setValue] = useState("");
-  const [error, setError] = useState("");
-  const [pending, startTransition] = useTransition();
 
-  function submit() {
-    if (pending) return;
-    const quantity = numericValue(value);
-    if (value.trim() === "" || quantity === null || quantity < 0) {
-      const message = "أدخل كمية صحيحة غير سالبة لتطبيقها على كل المنتجات.";
-      setError(message);
-      toast(message, "error");
-      return;
-    }
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<StockFormValues>({
+    resolver: zodResolver(stockFormSchema),
+    defaultValues: { quantity: "" },
+  });
 
-    startTransition(async () => {
-      setError("");
+  async function onSubmit(values: StockFormValues) {
+    const quantity = Number(values.quantity);
+
+    try {
       const result = await setAllDonutsTodayStock(quantity);
       if (result.error) {
-        setError(result.error);
+        setError("root", { message: result.error });
         toast(result.error, "error");
         return;
       }
+
       toast(`تم تحديث مخزون ${result.updated ?? 0} منتج لليوم.`);
-      setValue("");
-      if (result.updated && result.updated > 0) onUpdated?.(quantity);
+      if (result.updated && result.updated > 0) {
+        dispatch(setAllProductStocks(quantity));
+      }
+      reset({ quantity: "" });
       router.refresh();
-    });
+    } catch {
+      const message = "تعذر تحديث مخزون المنتجات، يرجى المحاولة مرة أخرى.";
+      setError("root", { message });
+      toast(message, "error");
+    }
   }
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border bg-muted/30 p-3">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border bg-muted/30 p-3"
+      noValidate
+    >
       <div>
         <p className="text-sm font-semibold">
           تحديث مخزون منتجات النهاردة كلها
@@ -64,16 +83,13 @@ export function BulkTodayStockForm({
           inputMode="decimal"
           aria-label="كمية مخزون اليوم لكل المنتجات"
           placeholder="الكمية"
-          value={value}
-          disabled={pending}
-          onChange={(event) => {
-            setValue(event.target.value);
-            setError("");
-          }}
+          disabled={isSubmitting}
+          aria-invalid={Boolean(errors.quantity)}
           className="h-9 w-28 text-center"
+          {...register("quantity")}
         />
-        <Button type="button" disabled={pending} onClick={submit}>
-          {pending ? (
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (
             <RefreshCw className="size-4" />
@@ -81,11 +97,8 @@ export function BulkTodayStockForm({
           تطبيق على الكل
         </Button>
       </div>
-      {error && (
-        <p role="alert" className="w-full text-xs text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
+      <FieldError message={errors.quantity?.message} />
+      <FieldError message={errors.root?.message} />
+    </form>
   );
 }

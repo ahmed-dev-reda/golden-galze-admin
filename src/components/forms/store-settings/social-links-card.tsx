@@ -1,5 +1,7 @@
 "use client";
 
+import { useFormContext } from "react-hook-form";
+
 import {
   Card,
   CardContent,
@@ -9,11 +11,16 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useStoreSettingsForm } from "./store-settings-context";
+import type { StoreSettingsFormValues } from "@/lib/validations/store-settings";
+
+import { FieldError } from "../field-error";
 
 /** Social media links shown in the storefront. */
 export function SocialLinksCard() {
-  const { draft, saving, update } = useStoreSettingsForm();
+  const {
+    register,
+    formState: { errors, isSubmitting },
+  } = useFormContext<StoreSettingsFormValues>();
 
   return (
     <Card>
@@ -28,53 +35,53 @@ export function SocialLinksCard() {
           <Label htmlFor="facebook-url">Facebook</Label>
           <Input
             id="facebook-url"
-            name="facebook_url"
             type="url"
             dir="ltr"
             placeholder="https://facebook.com/..."
-            value={draft.facebookUrl}
-            onChange={(event) => update("facebookUrl", event.target.value)}
-            disabled={saving}
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.facebookUrl)}
+            {...register("facebookUrl")}
           />
+          <FieldError message={errors.facebookUrl?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="tiktok-url">TikTok</Label>
           <Input
             id="tiktok-url"
-            name="tiktok_url"
             type="url"
             dir="ltr"
             placeholder="https://tiktok.com/@..."
-            value={draft.tiktokUrl}
-            onChange={(event) => update("tiktokUrl", event.target.value)}
-            disabled={saving}
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.tiktokUrl)}
+            {...register("tiktokUrl")}
           />
+          <FieldError message={errors.tiktokUrl?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="instagram-url">Instagram</Label>
           <Input
             id="instagram-url"
-            name="instagram_url"
             type="url"
             dir="ltr"
             placeholder="https://instagram.com/..."
-            value={draft.instagramUrl}
-            onChange={(event) => update("instagramUrl", event.target.value)}
-            disabled={saving}
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.instagramUrl)}
+            {...register("instagramUrl")}
           />
+          <FieldError message={errors.instagramUrl?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="youtube-url">YouTube</Label>
           <Input
             id="youtube-url"
-            name="youtube_url"
             type="url"
             dir="ltr"
             placeholder="https://youtube.com/..."
-            value={draft.youtubeUrl}
-            onChange={(event) => update("youtubeUrl", event.target.value)}
-            disabled={saving}
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.youtubeUrl)}
+            {...register("youtubeUrl")}
           />
+          <FieldError message={errors.youtubeUrl?.message} />
         </div>
       </CardContent>
     </Card>

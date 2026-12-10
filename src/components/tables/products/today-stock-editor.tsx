@@ -1,14 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
+
 import { setDonutTodayStock } from "@/app/dashboard/products/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
 import { numericValue } from "@/lib/order-format";
+import { useAppDispatch, useAppSelector } from "@/lib/store";
+import { setProductStock } from "@/lib/store/products-slice";
+import { stockFormSchema, type StockFormValues } from "@/lib/validations/stock";
+
+import { FieldError } from "@/components/forms/field-error";
 
 export function TodayStockEditor({
   productId,
@@ -21,59 +29,74 @@ export function TodayStockEditor({
   soldToday?: number;
   businessDate: string;
 }) {
+  void businessDate;
+
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const { toast } = useToast();
-  const startingStock = numericValue(initialStock);
-  const [value, setValue] = useState(
-    startingStock === null ? "" : String(startingStock),
+
+  const storedStock = useAppSelector(
+    (state) =>
+      state.products.items.find((donut) => donut.id === productId)?.today_stock,
   );
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [savedStock, setSavedStock] = useState(startingStock);
+  const currentStock = storedStock === undefined ? initialStock : storedStock;
+  const numericStock = numericValue(currentStock);
+  const unset = numericStock === null;
+  const soldOut = !unset && numericStock <= 0;
+
+  // `justSaved` is only the transient "saved" indicator shown under the input.
   const [justSaved, setJustSaved] = useState(false);
 
-  const displayStock = savedStock;
-  const unset = displayStock === null;
-  const soldOut = !unset && displayStock <= 0;
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    clearErrors,
+    formState: { errors, isSubmitting },
+  } = useForm<StockFormValues>({
+    resolver: zodResolver(stockFormSchema),
+    defaultValues: {
+      quantity: numericStock === null ? "" : String(numericStock),
+    },
+  });
 
-  async function save() {
-    if (pending) return;
-    const quantity = numericValue(value);
-    if (value.trim() === "" || quantity === null || quantity < 0) {
-      const message = "أدخل كمية صحيحة غير سالبة (يمكنك إدخال صفر).";
-      setError(message);
-      toast(message, "error");
-      return;
-    }
+  useEffect(() => {
+    reset({ quantity: numericStock === null ? "" : String(numericStock) });
+  }, [numericStock, reset]);
 
-    setPending(true);
-    setError("");
-    setJustSaved(false);
+  const quantityField = register("quantity");
+
+  async function onSubmit(values: StockFormValues) {
+    const quantity = Number(values.quantity);
+
     try {
       const result = await setDonutTodayStock(productId, quantity);
       if (result.error) {
-        setError(result.error);
+        setError("root", { message: result.error });
         toast(result.error, "error");
         return;
       }
+
       if (result.todayStock !== undefined) {
-        setSavedStock(result.todayStock);
-        setValue(String(result.todayStock));
+        dispatch(setProductStock({ productId, stock: result.todayStock }));
       }
       setJustSaved(true);
       toast("تم حفظ كمية اليوم بنجاح.");
       router.refresh();
     } catch {
       const message = "تعذر حفظ الكمية، يرجى المحاولة مرة أخرى.";
-      setError(message);
+      setError("root", { message });
       toast(message, "error");
-    } finally {
-      setPending(false);
     }
   }
 
   return (
-    <div className="flex min-w-[190px] flex-col gap-1.5">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="flex min-w-[190px] flex-col gap-1.5"
+      noValidate
+    >
       <div className="flex items-center gap-2">
         <Input
           type="number"
@@ -81,23 +104,19 @@ export function TodayStockEditor({
           step="any"
           inputMode="decimal"
           aria-label="الكمية المتاحة اليوم"
-          value={value}
-          disabled={pending}
-          onChange={(event) => {
-            setValue(event.currentTarget.value);
-            setError("");
-            setJustSaved(false);
-          }}
+          disabled={isSubmitting}
+          aria-invalid={Boolean(errors.quantity)}
           className="h-9 w-20 text-center"
           placeholder="—"
+          {...quantityField}
+          onChange={(event) => {
+            void quantityField.onChange(event);
+            clearErrors("root");
+            setJustSaved(false);
+          }}
         />
-        <Button
-          type="button"
-          size="sm"
-          disabled={pending}
-          onClick={() => void save()}
-        >
-          {pending ? <Loader2 className="size-4 animate-spin" /> : "حفظ"}
+        <Button type="submit" size="sm" disabled={isSubmitting}>
+          {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : "حفظ"}
         </Button>
       </div>
 
@@ -117,7 +136,7 @@ export function TodayStockEditor({
       </div>
 
       <p className="text-[11px] text-muted-foreground">
-        اللي لسه باقي: {unset ? "—" : displayStock} · اللي اتباع: {soldToday}
+        اللي لسه باقي: {unset ? "—" : numericStock} · اللي اتباع: {soldToday}
       </p>
 
       {justSaved && (
@@ -125,11 +144,8 @@ export function TodayStockEditor({
           تم الحفظ
         </span>
       )}
-      {error && (
-        <span role="alert" className="text-[11px] text-destructive">
-          {error}
-        </span>
-      )}
-    </div>
+      <FieldError message={errors.quantity?.message} />
+      <FieldError message={errors.root?.message} />
+    </form>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect } from "react";
 import { MoreHorizontal } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,15 @@ import { BulkTodayStockForm } from "./bulk-today-stock-form";
 import AddDonutDialog from "@/components/forms/add-donut-dialog";
 import EditDonutForm from "@/components/forms/edit-donut-form";
 import { deleteDonut } from "@/app/dashboard/products/actions";
+import { useAppDispatch, useAppSelector } from "@/lib/store";
+import {
+  addProduct,
+  removeProduct,
+  restoreProduct,
+  setEditingId,
+  setProducts,
+  updateProduct,
+} from "@/lib/store/products-slice";
 import type { Donut } from "./products-table";
 
 export default function ProductsTableClient({
@@ -34,48 +43,35 @@ export default function ProductsTableClient({
   initialDonuts: Donut[];
   businessDate: string;
 }) {
-  const [donuts, setDonuts] = useState(initialDonuts);
-  const [editingDonut, setEditingDonut] = useState<Donut | null>(null);
+  const dispatch = useAppDispatch();
+  const { items, initialized, editingId } = useAppSelector(
+    (state) => state.products,
+  );
+  const donuts = initialized ? items : initialDonuts;
+  const editingDonut = editingId
+    ? donuts.find((donut) => donut.id === editingId) ?? null
+    : null;
 
-  function addProduct(product: Donut) {
-    setDonuts((current) => [
-      product,
-      ...current.filter((donut) => donut.id !== product.id),
-    ]);
-  }
-
-  function updateProduct(product: Donut) {
-    setDonuts((current) =>
-      current.map((donut) => (donut.id === product.id ? product : donut)),
-    );
-    setEditingDonut(null);
-  }
+  // Keep the Redux table in sync with the products loaded on the server.
+  useEffect(() => {
+    dispatch(setProducts(initialDonuts));
+  }, [dispatch, initialDonuts]);
 
   async function deleteProduct(productId: string) {
     const index = donuts.findIndex((donut) => donut.id === productId);
     const product = donuts[index];
     if (!product) return { error: "المنتج المطلوب غير موجود." };
 
-    setDonuts((current) => current.filter((donut) => donut.id !== productId));
+    dispatch(removeProduct(productId));
 
     try {
       const result = await deleteDonut(productId);
       if (result.error) {
-        setDonuts((current) => {
-          if (current.some((donut) => donut.id === productId)) return current;
-          const restored = [...current];
-          restored.splice(Math.min(index, restored.length), 0, product);
-          return restored;
-        });
+        dispatch(restoreProduct({ product, index }));
       }
       return result;
     } catch (error) {
-      setDonuts((current) => {
-        if (current.some((donut) => donut.id === productId)) return current;
-        const restored = [...current];
-        restored.splice(Math.min(index, restored.length), 0, product);
-        return restored;
-      });
+      dispatch(restoreProduct({ product, index }));
       throw error;
     }
   }
@@ -92,11 +88,6 @@ export default function ProductsTableClient({
       <BulkTodayStockForm
         productCount={donuts.length}
         businessDate={businessDate}
-        onUpdated={(stock) =>
-          setDonuts((current) =>
-            current.map((donut) => ({ ...donut, today_stock: stock })),
-          )
-        }
       />
       <div className="rounded-xl border overflow-x-auto">
         <Table className="min-w-md">
@@ -147,13 +138,10 @@ export default function ProductsTableClient({
                     </Badge>
                   </TableCell>
 
-                  <TableCell>
-                    {donut.category}
-                  </TableCell>
+                  <TableCell>{donut.category}</TableCell>
 
                   <TableCell>
                     <TodayStockEditor
-                      key={`${donut.id}-${String(donut.today_stock)}`}
                       productId={donut.id}
                       initialStock={donut.today_stock}
                       soldToday={donut.soldToday ?? 0}
@@ -171,7 +159,7 @@ export default function ProductsTableClient({
                       <ProductTableActions
                         productId={donut.id}
                         onDeleteProduct={deleteProduct}
-                        onEditProduct={() => setEditingDonut(donut)}
+                        onEditProduct={() => dispatch(setEditingId(donut.id))}
                       />
                     </DropdownMenu>
                   </TableCell>
@@ -198,14 +186,16 @@ export default function ProductsTableClient({
           </TableFooter>
         </Table>
       </div>
-      <AddDonutDialog onCreated={addProduct} />
+      <AddDonutDialog
+        onCreated={(product) => dispatch(addProduct(product))}
+      />
       {editingDonut && (
         <EditDonutForm
           key={editingDonut.id}
           donut={editingDonut}
           mode="modal"
-          onClose={() => setEditingDonut(null)}
-          onUpdated={updateProduct}
+          onClose={() => dispatch(setEditingId(null))}
+          onUpdated={(product) => dispatch(updateProduct(product))}
         />
       )}
     </>

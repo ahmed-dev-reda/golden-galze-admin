@@ -1,39 +1,56 @@
 "use client";
 
-import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+
 import { blockCustomerByPhone } from "@/app/dashboard/clients/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import {
+  blockCustomerByPhoneFormSchema,
+  type BlockCustomerByPhoneFormValues,
+} from "@/lib/validations/customer";
+
+import { FieldError } from "@/components/forms/field-error";
 
 export default function BlockCustomerByPhoneForm() {
   const { toast } = useToast();
-  const [phone, setPhone] = useState("");
-  const [pending, setPending] = useState(false);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<BlockCustomerByPhoneFormValues>({
+    resolver: zodResolver(blockCustomerByPhoneFormSchema),
+    defaultValues: { phone: "" },
+  });
 
-    setPending(true);
+  async function onSubmit(values: BlockCustomerByPhoneFormValues) {
     try {
-      const result = await blockCustomerByPhone(phone);
+      const result = await blockCustomerByPhone(values.phone);
       if (result.error) {
-        toast(result.error, "error");
+        setError("root", { message: result.error });
         return;
       }
 
-      setPhone("");
+      reset();
       toast("تم حظر العميل بنجاح.");
     } catch {
-      toast("تعذر حظر العميل، يرجى المحاولة مرة أخرى.", "error");
-    } finally {
-      setPending(false);
+      setError("root", {
+        message: "تعذر حظر العميل، يرجى المحاولة مرة أخرى.",
+      });
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="space-y-3"
+      noValidate
+    >
       <label htmlFor="customer-phone-to-block" className="text-sm font-medium">
         حظر عميل برقم الهاتف
       </label>
@@ -46,15 +63,16 @@ export default function BlockCustomerByPhoneForm() {
           autoComplete="tel"
           maxLength={32}
           placeholder="01xxxxxxxxx"
-          value={phone}
-          onChange={(event) => setPhone(event.target.value)}
-          required
-          disabled={pending}
+          disabled={isSubmitting}
+          aria-invalid={Boolean(errors.phone)}
+          {...register("phone")}
         />
-        <Button type="submit" variant="destructive" disabled={pending}>
-          {pending ? "جارٍ الحظر..." : "حظر العميل"}
+        <Button type="submit" variant="destructive" disabled={isSubmitting}>
+          {isSubmitting ? "جارٍ الحظر..." : "حظر العميل"}
         </Button>
       </div>
+      <FieldError message={errors.phone?.message} />
+      <FieldError message={errors.root?.message} />
     </form>
   );
 }

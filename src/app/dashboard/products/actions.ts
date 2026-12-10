@@ -1,11 +1,19 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+
 import { requireAdmin } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
 import { uploadDonutImage } from "@/lib/supabase/upload-image";
-import { isDonutCategory } from "@/lib/donut-categories";
 import type { Donut } from "@/components/tables/products/products-table";
+import {
+  productFormDataSchema,
+  productIdSchema,
+  productImageSchema,
+  updateProductFormDataSchema,
+} from "@/lib/validations/product";
+import { stockQuantitySchema } from "@/lib/validations/stock";
+import { firstZodError } from "@/lib/validations/utils";
 
 type ProductActionResult = { error?: string };
 type CreateProductActionResult = { error: string } | { product: Donut };
@@ -16,77 +24,42 @@ const saveProductErrorMessage = "تعذر حفظ المنتج، يرجى الم�
 
 function getString(formData: FormData, key: string) {
   const value = formData.get(key);
-  return typeof value === "string" ? value : null;
-}
-
-function parsePrice(value: string | null): number | null {
-  if (!value || !/^\d{1,8}(?:\.\d{1,2})?$/.test(value)) return null;
-  const price = Number(value);
-  return Number.isFinite(price) && price > 0 ? price : null;
+  return typeof value === "string" ? value : "";
 }
 
 /**
  * `quantity` was a legacy column and does not exist in the live donuts table.
  * Today's quantity lives in `today_stock`; an empty field means "not set".
  */
-function getProductValues(formData: FormData) {
-  const name = getString(formData, "name")?.trim();
-  const price = parsePrice(getString(formData, "price"));
-  const availabilityValue = getString(formData, "is_available");
-  const category = getString(formData, "category");
-  const stockValue = getString(formData, "today_stock");
+function readProductInput(formData: FormData) {
+  const parsed = productFormDataSchema.safeParse({
+    name: getString(formData, "name").trim(),
+    price: getString(formData, "price").trim(),
+    today_stock: getString(formData, "today_stock").trim(),
+    category: getString(formData, "category"),
+    is_available: getString(formData, "is_available"),
+  });
 
-  let todayStock: number | null = null;
-  if (stockValue && stockValue.trim() !== "") {
-    const parsed = Number(stockValue);
-    if (
-      !Number.isFinite(parsed) ||
-      parsed < 0 ||
-      parsed > 100000 ||
-      !/^\d{1,6}(?:\.\d{1,2})?$/.test(stockValue.trim())
-    ) {
-      return null;
-    }
-    todayStock = Math.round(parsed * 100) / 100;
-  }
-
-  if (
-    !name ||
-    name.length > 100 ||
-    price === null ||
-    !category ||
-    !isDonutCategory(category) ||
-    (availabilityValue !== "true" && availabilityValue !== "false")
-  ) {
-    return null;
-  }
+  if (!parsed.success) return null;
 
   return {
-    name,
-    price,
-    category,
-    is_available: availabilityValue === "true",
-    today_stock: todayStock,
+    name: parsed.data.name,
+    price: Number(parsed.data.price),
+    category: parsed.data.category,
+    is_available: parsed.data.is_available === "true",
+    today_stock:
+      parsed.data.today_stock === ""
+        ? null
+        : Math.round(Number(parsed.data.today_stock) * 100) / 100,
   };
 }
 
-function getImage(formData: FormData): File | null | undefined {
+function readImage(formData: FormData): { image: File | null } | null {
   const value = formData.get("image");
-  if (value === null || (value instanceof File && value.size === 0)) {
-    return null;
-  }
-
-  if (!(value instanceof File)) return undefined;
-  return value;
-}
-
-function isValidImage(file: File | null | undefined) {
-  return (
-    file !== undefined &&
-    (file === null ||
-      (file.size <= 5 * 1024 * 1024 &&
-        ["image/jpeg", "image/png", "image/webp"].includes(file.type)))
-  );
+  const candidate =
+    value === null || (value instanceof File && value.size === 0) ? null : value;
+  const parsed = productImageSchema.safeParse(candidate);
+  return parsed.success ? { image: parsed.data } : null;
 }
 
 export async function createDonut(
@@ -94,11 +67,12 @@ export async function createDonut(
 ): Promise<CreateProductActionResult> {
   await requireAdmin();
 
-  const product = getProductValues(formData);
-  const image = getImage(formData);
-  if (!product || !isValidImage(image)) {
+  const product = readProductInput(formData);
+  const imageResult = readImage(formData);
+  if (!product || !imageResult) {
     return { error: invalidProductMessage };
   }
+  const image = imageResult.image;
 
   const supabase = await createClient();
   let imageUrl: string | null = null;
@@ -140,20 +114,31 @@ export async function updateDonut(
 ): Promise<UpdateProductActionResult> {
   await requireAdmin();
 
-  const id = getString(formData, "id");
-  const removeImageValue = getString(formData, "remove_image");
-  const product = getProductValues(formData);
-  const image = getImage(formData);
-
-  if (
-    !id ||
-    id.length > 128 ||
-    (removeImageValue !== "true" && removeImageValue !== "false") ||
-    !product ||
-    !isValidImage(image)
-  ) {
+  const parsed = updateProductFormDataSchema.safeParse({
+    id: getString(formData, "id"),
+    name: getString(formData, "name").trim(),
+    price: getString(formData, "price").trim(),
+    today_stock: getString(formData, "today_stock").trim(),
+    category: getString(formData, "category"),
+    is_available: getString(formData, "is_available"),
+    remove_image: getString(formData, "remove_image"),
+  });
+  const imageResult = readImage(formData);
+  if (!parsed.success || !imageResult) {
     return { error: invalidProductMessage };
   }
+  const image = imageResult.image;
+
+  const product = {
+    name: parsed.data.name,
+    price: Number(parsed.data.price),
+    category: parsed.data.category,
+    is_available: parsed.data.is_available === "true",
+    today_stock:
+      parsed.data.today_stock === ""
+        ? null
+        : Math.round(Number(parsed.data.today_stock) * 100) / 100,
+  };
 
   const supabase = await createClient();
   let updatedProduct: Donut;
@@ -162,7 +147,7 @@ export async function updateDonut(
     const { data: existingProduct, error: lookupError } = await supabase
       .from("donuts")
       .select("image_url")
-      .eq("id", id)
+      .eq("id", parsed.data.id)
       .maybeSingle();
 
     if (lookupError) {
@@ -175,7 +160,7 @@ export async function updateDonut(
     }
 
     let imageUrl =
-      removeImageValue === "true" ? null : existingProduct.image_url;
+      parsed.data.remove_image === "true" ? null : existingProduct.image_url;
     if (image) imageUrl = await uploadDonutImage(image, supabase);
 
     const { data, error } = await supabase
@@ -184,7 +169,7 @@ export async function updateDonut(
         ...product,
         image_url: imageUrl,
       })
-      .eq("id", id)
+      .eq("id", parsed.data.id)
       .select("*")
       .maybeSingle();
 
@@ -206,23 +191,6 @@ export async function updateDonut(
   return { product: updatedProduct };
 }
 
-/**
- * today_stock is a numeric column, so fractional values are valid and zero is
- * allowed. There is no stock_date column in the live database; the effective
- * date is the server's Cairo business date and is deliberately not written.
- */
-function parseTodayStock(quantity: number): number | null {
-  if (
-    typeof quantity !== "number" ||
-    !Number.isFinite(quantity) ||
-    quantity < 0 ||
-    quantity > 100000
-  ) {
-    return null;
-  }
-  return Math.round(quantity * 100) / 100;
-}
-
 function revalidateStockViews() {
   updateTag("products");
   revalidatePath("/dashboard");
@@ -232,22 +200,33 @@ function revalidateStockViews() {
   revalidatePath("/mini-donuts");
 }
 
+/**
+ * today_stock is a numeric column, so fractional values are valid and zero is
+ * allowed. There is no stock_date column in the live database; the effective
+ * date is the server's Cairo business date and is deliberately not written.
+ */
 export async function setDonutTodayStock(
   productId: string,
   quantity: number,
 ): Promise<{ error?: string; todayStock?: number }> {
   await requireAdmin();
 
-  const stock = parseTodayStock(quantity);
-  if (!productId || productId.length > 128 || stock === null) {
-    return { error: "أدخل كمية بين 0 و100000 (الصفر مسموح)." };
+  const id = productIdSchema.safeParse(productId);
+  if (!id.success) {
+    return { error: firstZodError(id.error) };
   }
+
+  const stock = stockQuantitySchema.safeParse(quantity);
+  if (!stock.success) {
+    return { error: firstZodError(stock.error) };
+  }
+  const rounded = Math.round(stock.data * 100) / 100;
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("donuts")
-    .update({ today_stock: stock })
-    .eq("id", productId)
+    .update({ today_stock: rounded })
+    .eq("id", id.data)
     .select("today_stock")
     .maybeSingle();
 
@@ -266,15 +245,16 @@ export async function setAllDonutsTodayStock(
 ): Promise<{ error?: string; updated?: number }> {
   await requireAdmin();
 
-  const stock = parseTodayStock(quantity);
-  if (stock === null) {
-    return { error: "أدخل كمية بين 0 و100000 (الصفر مسموح)." };
+  const stock = stockQuantitySchema.safeParse(quantity);
+  if (!stock.success) {
+    return { error: firstZodError(stock.error) };
   }
+  const rounded = Math.round(stock.data * 100) / 100;
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("donuts")
-    .update({ today_stock: stock })
+    .update({ today_stock: rounded })
     .not("id", "is", null)
     .select("id");
 
@@ -292,7 +272,8 @@ export async function deleteDonut(
 ): Promise<ProductActionResult> {
   await requireAdmin();
 
-  if (!productId || productId.length > 128) {
+  const id = productIdSchema.safeParse(productId);
+  if (!id.success) {
     return { error: invalidProductMessage };
   }
 
@@ -302,7 +283,7 @@ export async function deleteDonut(
     const { data: deletedProduct, error } = await supabase
       .from("donuts")
       .delete()
-      .eq("id", productId)
+      .eq("id", id.data)
       .select("id")
       .maybeSingle();
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { useFormContext } from "react-hook-form";
+
 import {
   Card,
   CardContent,
@@ -10,11 +12,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useStoreSettingsForm } from "./store-settings-context";
+import type { StoreSettingsFormValues } from "@/lib/validations/store-settings";
+
+import { FieldError } from "../field-error";
 
 /** Welcome copy and the optional store-wide note shown in the storefront. */
 export function HomeTextsCard() {
-  const { draft, saving, update } = useStoreSettingsForm();
+  const {
+    register,
+    formState: { errors, isSubmitting },
+  } = useFormContext<StoreSettingsFormValues>();
 
   return (
     <Card className="lg:col-span-2">
@@ -29,43 +36,37 @@ export function HomeTextsCard() {
           <Label htmlFor="welcome-message">عنوان الصفحة الرئيسية</Label>
           <Input
             id="welcome-message"
-            name="welcome_message"
-            value={draft.welcomeMessage}
-            onChange={(event) =>
-              update("welcomeMessage", event.target.value)
-            }
             maxLength={200}
-            required
-            disabled={saving}
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.welcomeMessage)}
+            {...register("welcomeMessage")}
           />
+          <FieldError message={errors.welcomeMessage?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="welcome-paragraph">وصف الصفحة الرئيسية</Label>
           <Textarea
             id="welcome-paragraph"
-            name="welcome_paragraph"
-            value={draft.welcomeParagraph}
-            onChange={(event) =>
-              update("welcomeParagraph", event.target.value)
-            }
             maxLength={1000}
             rows={3}
-            required
-            disabled={saving}
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.welcomeParagraph)}
+            {...register("welcomeParagraph")}
           />
+          <FieldError message={errors.welcomeParagraph?.message} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="store-note">ملاحظة المتجر (اختياري)</Label>
           <Textarea
             id="store-note"
-            name="store_note"
-            value={draft.storeNote}
-            onChange={(event) => update("storeNote", event.target.value)}
             maxLength={300}
             rows={2}
             placeholder="مثال: التوصيل مجاني للمشتريات فوق 300 جنيه 🎉"
-            disabled={saving}
+            disabled={isSubmitting}
+            aria-invalid={Boolean(errors.storeNote)}
+            {...register("storeNote")}
           />
+          <FieldError message={errors.storeNote?.message} />
           <p className="text-xs text-muted-foreground">
             الملاحظة بتظهر في شريط أعلى كل صفحات المتجر .
             <br />

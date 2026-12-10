@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useFormContext, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -12,30 +13,62 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { WORKING_DAY_OPTIONS } from "@/lib/store-settings";
-import { useStoreSettingsForm } from "./store-settings-context";
+import {
+  newHolidaySchema,
+  type StoreSettingsFormValues,
+} from "@/lib/validations/store-settings";
+
+import { FieldError } from "../field-error";
+
+type WorkingDay = StoreSettingsFormValues["workingDays"][number];
 
 /** Working days and the specific holiday dates. */
 export function WorkingDaysCard() {
-  const { draft, saving, update, setError } = useStoreSettingsForm();
+  const {
+    control,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useFormContext<StoreSettingsFormValues>();
+
+  const workingDays = useWatch({ control, name: "workingDays" });
+  const holidays = useWatch({ control, name: "holidays" });
+
+  // `newHoliday` is only the input buffer before the date is added to the form.
   const [newHoliday, setNewHoliday] = useState("");
+  const [holidayError, setHolidayError] = useState("");
+
+  function toggleDay(day: WorkingDay, checked: boolean) {
+    setValue(
+      "workingDays",
+      checked
+        ? [...workingDays, day]
+        : workingDays.filter((item) => item !== day),
+      { shouldDirty: true, shouldValidate: true },
+    );
+  }
 
   function addHoliday() {
-    const date = newHoliday.trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      setError("اختر تاريخ الإجازة أولًا.");
+    const parsed = newHolidaySchema.safeParse(newHoliday);
+    if (!parsed.success) {
+      setHolidayError(parsed.error.issues[0]?.message ?? "تاريخ الإجازة غير صحيح.");
       return;
     }
-    if (draft.holidays.includes(date)) {
-      setError("هذا التاريخ مضاف بالفعل.");
+    const date = parsed.data;
+    if (holidays.includes(date)) {
+      setHolidayError("هذا التاريخ مضاف بالفعل.");
       return;
     }
-    if (draft.holidays.length >= 60) {
-      setError("لا يمكن إضافة أكثر من 60 يوم إجازة.");
+    if (holidays.length >= 60) {
+      setHolidayError("لا يمكن إضافة أكثر من 60 يوم إجازة.");
       return;
     }
-    update("holidays", [...draft.holidays, date].sort());
+
+    setValue("holidays", [...holidays, date].sort(), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
     setNewHoliday("");
-    setError("");
+    setHolidayError("");
   }
 
   return (
@@ -51,21 +84,16 @@ export function WorkingDaysCard() {
           <h3 className="mb-2 text-sm font-medium">أيام العمل</h3>
           <div className="flex flex-wrap gap-3">
             {WORKING_DAY_OPTIONS.map((day) => {
-              const checked = draft.workingDays.includes(day);
+              const checked = workingDays.includes(day);
               return (
                 <label key={day} className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
                     className="size-4 accent-primary"
                     checked={checked}
-                    disabled={saving}
-                    onChange={() =>
-                      update(
-                        "workingDays",
-                        checked
-                          ? draft.workingDays.filter((item) => item !== day)
-                          : [...draft.workingDays, day],
-                      )
+                    disabled={isSubmitting}
+                    onChange={(event) =>
+                      toggleDay(day, event.target.checked)
                     }
                   />
                   {day}
@@ -73,6 +101,7 @@ export function WorkingDaysCard() {
               );
             })}
           </div>
+          <FieldError message={errors.workingDays?.message} />
           <p className="mt-2 text-xs text-muted-foreground">
             اليوم اللي مش متحدد مش هيطهر في المتجر
           </p>
@@ -81,7 +110,7 @@ export function WorkingDaysCard() {
         <div className="space-y-2">
           <h3 className="text-sm font-medium">أيام الإجازة</h3>
           <div className="flex flex-wrap gap-2">
-            {draft.holidays.map((date) => (
+            {holidays.map((date) => (
               <span
                 key={date}
                 dir="ltr"
@@ -91,11 +120,12 @@ export function WorkingDaysCard() {
                 <button
                   type="button"
                   aria-label={`حذف إجازة ${date}`}
-                  disabled={saving}
+                  disabled={isSubmitting}
                   onClick={() =>
-                    update(
+                    setValue(
                       "holidays",
-                      draft.holidays.filter((item) => item !== date),
+                      holidays.filter((item) => item !== date),
+                      { shouldDirty: true, shouldValidate: true },
                     )
                   }
                 >
@@ -108,28 +138,24 @@ export function WorkingDaysCard() {
             <Input
               type="date"
               value={newHoliday}
-              disabled={saving}
+              disabled={isSubmitting}
               onChange={(event) => setNewHoliday(event.target.value)}
               aria-label="تاريخ إجازة جديد"
+              aria-invalid={Boolean(holidayError)}
               className="max-w-48"
             />
             <Button
               type="button"
               variant="outline"
-              disabled={saving}
+              disabled={isSubmitting}
               onClick={addHoliday}
             >
               إضافة
             </Button>
           </div>
+          <FieldError message={holidayError} />
+          <FieldError message={errors.holidays?.message} />
         </div>
-
-        {draft.workingDays.map((day) => (
-          <input key={day} type="hidden" name="working_days" value={day} />
-        ))}
-        {draft.holidays.map((date) => (
-          <input key={date} type="hidden" name="holidays" value={date} />
-        ))}
       </CardContent>
     </Card>
   );
