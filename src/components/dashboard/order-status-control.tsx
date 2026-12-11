@@ -1,12 +1,19 @@
 "use client";
 
 import { useRef, useTransition } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
 import { updateOrderStatus } from "@/app/dashboard/orders/actions";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { ORDER_STATUS_OPTIONS, statusLabel } from "@/lib/order-format";
 import {
@@ -35,8 +42,15 @@ export function OrderStatusControl({
   const savedRef = useRef(current);
   const [pending, startTransition] = useTransition();
 
-  const { register, reset } = useForm<OrderStatusFormValues>({
+  const {
+    clearErrors,
+    control,
+    formState: { errors },
+    reset,
+    setError,
+  } = useForm<OrderStatusFormValues>({
     resolver: zodResolver(orderStatusFormSchema),
+    mode: "onChange",
     defaultValues: { status: current },
   });
 
@@ -50,9 +64,11 @@ export function OrderStatusControl({
     const parsed = orderStatusFormSchema.safeParse({ status: next });
     if (!parsed.success) {
       reset({ status: savedRef.current });
+      setError("status", { message: firstZodError(parsed.error) });
       toast(firstZodError(parsed.error), "error");
       return;
     }
+    clearErrors("status");
 
     const previous = savedRef.current;
     savedRef.current = parsed.data.status;
@@ -70,29 +86,48 @@ export function OrderStatusControl({
     });
   }
 
-  const statusField = register("status");
-
   return (
-    <div className="flex items-center justify-center gap-2">
-      <select
-        dir="rtl"
-        aria-label="حالة الطلب"
-        disabled={pending}
-        className="h-9 cursor-pointer rounded-md border border-input bg-background px-2 text-xs font-semibold disabled:cursor-wait disabled:opacity-60"
-        {...statusField}
-        onChange={(event) => {
-          void statusField.onChange(event);
-          update(event.target.value);
-        }}
-      >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {statusLabel(option)}
-          </option>
-        ))}
-      </select>
-      {pending && (
-        <Loader2 className="size-4 animate-spin text-muted-foreground" />
+    <div className="flex flex-col items-center gap-1">
+      <div className="flex items-center justify-center gap-2">
+        <Controller
+          control={control}
+          name="status"
+          render={({ field }) => (
+            <Select
+              dir="rtl"
+              value={field.value}
+              disabled={pending}
+              onValueChange={(next) => {
+                field.onChange(next);
+                update(next);
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                aria-label="حالة الطلب"
+                aria-invalid={Boolean(errors.status)}
+                className="min-w-32 text-xs font-semibold"
+              >
+                <SelectValue placeholder="اختر الحالة" />
+              </SelectTrigger>
+              <SelectContent>
+                {options.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {statusLabel(option)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+        {pending && (
+          <Loader2 className="size-4 animate-spin text-muted-foreground" />
+        )}
+      </div>
+      {errors.status && (
+        <span role="alert" className="text-xs text-destructive">
+          {errors.status.message}
+        </span>
       )}
     </div>
   );

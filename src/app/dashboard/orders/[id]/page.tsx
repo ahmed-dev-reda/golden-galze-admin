@@ -20,6 +20,14 @@ import { OrderStatusControl } from "@/components/dashboard/order-status-control"
 import { OrderAddress } from "@/components/dashboard/order-address";
 import { PostponeOrderButton } from "@/components/dashboard/postpone-order-button";
 import { WhatsAppOrderButton } from "@/components/dashboard/whatsapp-order-button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Detail } from "./detail";
 
 const orderIdPattern =
@@ -80,7 +88,10 @@ async function OrderDetails({ id }: { id: string }) {
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <OrderDateGroupBadge group={order.dateGroup} />
           <OrderStatusBadge status={order.status} />
-          <PaymentStatusBadge method={order.paymentMethod} />
+          <PaymentStatusBadge
+            method={order.paymentMethod}
+            status={order.paymentStatus}
+          />
         </div>
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="اسم العميل" value={order.customerName} />
@@ -155,29 +166,29 @@ async function OrderDetails({ id }: { id: string }) {
             لا توجد منتجات مسجلة لهذا الطلب.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[420px] text-right text-sm">
-              <thead className="bg-muted/50">
-                <tr>
-                  <th className="p-2 font-semibold">المنتج</th>
-                  <th className="p-2 font-semibold">الكمية</th>
-                  <th className="p-2 font-semibold">سعر القطعة</th>
-                  <th className="p-2 font-semibold">الإجمالي</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="overflow-x-auto rounded-lg border">
+            <Table className="min-w-[420px] text-right text-sm">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>المنتج</TableHead>
+                  <TableHead>الكمية</TableHead>
+                  <TableHead>سعر القطعة</TableHead>
+                  <TableHead>الإجمالي</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {order.items.map((item, index) => (
-                  <tr className="border-t" key={`${item.name}-${index}`}>
-                    <td className="p-2">{item.name}</td>
-                    <td className="p-2">{item.quantity}</td>
-                    <td className="p-2">{formatCurrency(item.unitPrice)}</td>
-                    <td className="p-2">
+                  <TableRow key={`${item.name}-${index}`}>
+                    <TableCell>{item.name}</TableCell>
+                    <TableCell>{item.quantity}</TableCell>
+                    <TableCell>{formatCurrency(item.unitPrice)}</TableCell>
+                    <TableCell>
                       {formatCurrency(item.unitPrice * item.quantity)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </section>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Clock3, MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 import {
   Table,
@@ -56,9 +57,7 @@ export default function OrdersTable({
         <div>
           <h2 className="text-lg font-semibold">{title}</h2>
         </div>
-        <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold">
-          {total} طلب
-        </span>
+        <Badge variant="secondary">{total} طلب</Badge>
       </div>
 
       <div className="overflow-x-auto rounded-lg border">
@@ -144,7 +143,10 @@ export default function OrdersTable({
                     {formatCurrency(order.total)}
                   </TableCell>
                   <TableCell>
-                    <PaymentStatusBadge method={order.payment_method} />
+                    <PaymentStatusBadge
+                      method={order.payment_method}
+                      status={order.payment_status}
+                    />
                   </TableCell>
                   <TableCell className="text-center">
                     <OrderStatusControl
