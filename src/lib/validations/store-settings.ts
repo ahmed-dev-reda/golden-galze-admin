@@ -4,6 +4,10 @@ import {
   WORKING_DAY_OPTIONS,
   type StoreSettings,
 } from "@/lib/store-settings";
+import {
+  composeDeliveryAreaName,
+  groupDeliveryAreas,
+} from "@/lib/delivery-areas";
 
 const MONEY_PATTERN = /^\d{1,8}(?:\.\d{1,2})?$/;
 const PHONE_PATTERN = /^[+0-9\s()-]{8,20}$/;
@@ -110,19 +114,30 @@ export const storeSettingsFormSchema = z
     deliveryFee: moneySchema,
     freeDeliveryThreshold: optionalThresholdSchema,
     deliveryFeeWaived: z.boolean(),
-    deliveryAreas: z
+    deliveryGovernorates: z
       .array(
         z.object({
           name: z
             .string()
             .trim()
-            .min(1, "اكتب اسم المنطقة.")
-            .max(100, "اسم المنطقة يجب ألا يزيد عن 100 حرف."),
-          fee: moneySchema,
+            .min(1, "اكتب اسم المحافظة.")
+            .max(50, "اسم المحافظة يجب ألا يزيد عن 50 حرفًا."),
+          areas: z
+            .array(
+              z.object({
+                name: z
+                  .string()
+                  .trim()
+                  .min(1, "اكتب اسم المنطقة.")
+                  .max(80, "اسم المنطقة يجب ألا يزيد عن 80 حرفًا."),
+                fee: moneySchema,
+              }),
+            )
+            .min(1, "أضف منطقة توصيل واحدة على الأقل لهذه المحافظة."),
         }),
       )
-      .min(1, "أضف منطقة توصيل واحدة على الأقل.")
-      .max(50, "لا يمكن إضافة أكثر من 50 منطقة."),
+      .min(1, "أضف محافظة توصيل واحدة على الأقل.")
+      .max(20, "لا يمكن إضافة أكثر من 20 محافظة."),
     workingDays: z
       .array(z.enum(WORKING_DAY_OPTIONS))
       .max(WORKING_DAY_OPTIONS.length, "أيام العمل غير صحيحة."),
@@ -139,28 +154,83 @@ export const storeSettingsFormSchema = z
       });
     }
 
-    const seen = new Set<string>();
-    values.deliveryAreas.forEach((area, index) => {
-      const key = area.name.trim().toLocaleLowerCase();
-      if (seen.has(key)) {
+    const governorates = new Set<string>();
+    let totalAreas = 0;
+
+    values.deliveryGovernorates.forEach((governorate, governorateIndex) => {
+      const governorateKey = governorate.name.trim().toLocaleLowerCase();
+      if (governorates.has(governorateKey)) {
         ctx.addIssue({
           code: "custom",
-          path: ["deliveryAreas", index, "name"],
-          message: "هذه المنطقة موجودة بالفعل.",
+          path: ["deliveryGovernorates", governorateIndex, "name"],
+          message: "هذه المحافظة موجودة بالفعل.",
         });
       }
-      seen.add(key);
+      governorates.add(governorateKey);
+
+      const areas = new Set<string>();
+      governorate.areas.forEach((area, areaIndex) => {
+        totalAreas += 1;
+        const areaKey = area.name.trim().toLocaleLowerCase();
+        if (areas.has(areaKey)) {
+          ctx.addIssue({
+            code: "custom",
+            path: [
+              "deliveryGovernorates",
+              governorateIndex,
+              "areas",
+              areaIndex,
+              "name",
+            ],
+            message: "هذه المنطقة موجودة بالفعل داخل المحافظة.",
+          });
+        }
+        areas.add(areaKey);
+
+        const storedName = composeDeliveryAreaName(
+          governorate.name,
+          area.name,
+        );
+        if (storedName.length > 100) {
+          ctx.addIssue({
+            code: "custom",
+            path: [
+              "deliveryGovernorates",
+              governorateIndex,
+              "areas",
+              areaIndex,
+              "name",
+            ],
+            message: "اسم المحافظة والمنطقة معًا يجب ألا يزيد عن 100 حرف.",
+          });
+        }
+      });
     });
+
+    if (totalAreas > 50) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["deliveryGovernorates"],
+        message: "لا يمكن إضافة أكثر من 50 منطقة تقع في كل المحافظات.",
+      });
+    }
   });
 
 export type StoreSettingsFormValues = z.infer<typeof storeSettingsFormSchema>;
+
+/** A new governorate typed in the "add governorate" input before it is added. */
+export const newDeliveryGovernorateNameSchema = z
+  .string()
+  .trim()
+  .min(1, "اكتب اسم المحافظة أولًا.")
+  .max(50, "اسم المحافظة يجب ألا يزيد عن 50 حرفًا.");
 
 /** A new delivery area typed in the "add area" input before it is appended. */
 export const newDeliveryAreaNameSchema = z
   .string()
   .trim()
   .min(1, "اكتب اسم المنطقة أولًا.")
-  .max(100, "اسم المنطقة يجب ألا يزيد عن 100 حرف.");
+  .max(80, "اسم المنطقة يجب ألا يزيد عن 80 حرفًا.");
 
 /** A new holiday date typed in the "add holiday" input. */
 export const newHolidaySchema = z
@@ -195,9 +265,16 @@ export function toStoreSettingsFormValues(
         ? ""
         : String(settings.free_delivery_threshold),
     deliveryFeeWaived: settings.delivery_fee_waived,
-    deliveryAreas: settings.delivery_areas.map((area) => ({
-      name: area,
-      fee: String(settings.delivery_fees[area] ?? settings.delivery_fee),
+    deliveryGovernorates: groupDeliveryAreas(
+      settings.delivery_areas,
+      settings.delivery_fees,
+      settings.delivery_fee,
+    ).map((governorate) => ({
+      name: governorate.name,
+      areas: governorate.areas.map((area) => ({
+        name: area.name,
+        fee: String(area.fee),
+      })),
     })),
     workingDays: settings.working_days.filter(
       (day): day is (typeof WORKING_DAY_OPTIONS)[number] =>

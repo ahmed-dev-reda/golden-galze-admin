@@ -10,6 +10,7 @@ import {
   type StoreSettingsFormValues,
 } from "@/lib/validations/store-settings";
 import { firstZodError } from "@/lib/validations/utils";
+import { composeDeliveryAreaName } from "@/lib/delivery-areas";
 
 type SaveStoreSettingsResult = { error?: string; success?: boolean };
 
@@ -29,10 +30,15 @@ export async function saveStoreSettings(
     ? `${data.instapayAccount}\n${instapayPaymentLink}`
     : data.instapayAccount;
 
-  const deliveryAreas = data.deliveryAreas.map((area) => area.name);
-  const deliveryFees = Object.fromEntries(
-    data.deliveryAreas.map((area) => [area.name, Number(area.fee)]),
-  );
+  const deliveryAreas: string[] = [];
+  const deliveryFees: Record<string, number> = {};
+  for (const governorate of data.deliveryGovernorates) {
+    for (const area of governorate.areas) {
+      const key = composeDeliveryAreaName(governorate.name, area.name);
+      deliveryAreas.push(key);
+      deliveryFees[key] = Number(area.fee);
+    }
+  }
   const freeDeliveryThreshold = data.freeDeliveryThreshold
     ? Number(data.freeDeliveryThreshold)
     : null;
