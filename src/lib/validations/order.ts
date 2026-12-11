@@ -33,11 +33,3 @@ export const orderStatusFormSchema = z.object({
 });
 
 export type OrderStatusFormValues = z.infer<typeof orderStatusFormSchema>;
-
-export const postponeFormSchema = z.object({
-  deliveryDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "تاريخ التسليم غير صالح."),
-});
-
-export type PostponeFormValues = z.infer<typeof postponeFormSchema>;

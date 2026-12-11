@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 
 import OrdersTable from "@/components/tables/orders/orders-table";
-import { deliveryDateLabel } from "@/lib/order-format";
 import {
   getOrdersTableData,
   type OrderFilter,
@@ -78,17 +77,6 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
   };
   const data = await getOrdersTableData(query, pages);
 
-  const postponeOptions = [
-    {
-      value: data.tomorrowDate,
-      label: `بكرة – ${deliveryDateLabel(data.tomorrowDate)}`,
-    },
-    {
-      value: data.thirdDate,
-      label: `بعد بكرة – ${deliveryDateLabel(data.thirdDate)}`,
-    },
-  ];
-
   const totalPages = (total: number) =>
     Math.max(1, Math.ceil(total / data.pageSize));
   const pageHref = (key: PagingKey, page: number) =>
@@ -114,7 +102,6 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
         rows={data.today}
         total={data.todayTotal}
         emptyMessage="مفيش طلبات النهاردة."
-        postponeOptions={postponeOptions}
         {...paging("todayPage", data.todayTotal, pages.today)}
       />
       <OrdersTable
@@ -122,7 +109,6 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
         rows={data.tomorrow}
         total={data.tomorrowTotal}
         emptyMessage="مفيش حجوزات بكرا."
-        postponeOptions={postponeOptions}
         {...paging("tomorrowPage", data.tomorrowTotal, pages.tomorrow)}
       />
       <OrdersTable
@@ -130,7 +116,6 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
         rows={data.third}
         total={data.thirdTotal}
         emptyMessage="مفيش حجوزات بعد بكرة."
-        postponeOptions={postponeOptions}
         {...paging("thirdPage", data.thirdTotal, pages.third)}
       />
 
@@ -139,7 +124,6 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
         rows={data.delivered}
         total={data.deliveredTotal}
         emptyMessage="مفيش طلبات اتسلمت."
-        postponeOptions={postponeOptions}
         {...paging("deliveredPage", data.deliveredTotal, pages.delivered)}
       />
       <OrdersTable
@@ -147,7 +131,6 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
         rows={data.cancelled}
         total={data.cancelledTotal}
         emptyMessage="مفيش طلبات ملغاة."
-        postponeOptions={postponeOptions}
         {...paging("cancelledPage", data.cancelledTotal, pages.cancelled)}
       />
       {data.oldTotal > 0 && (
@@ -156,8 +139,7 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
           rows={data.old}
           total={data.oldTotal}
           emptyMessage="لا توجد طلبات قديمة أو غير مصنفة."
-          postponeOptions={postponeOptions}
-          {...paging("oldPage", data.oldTotal, pages.old)}
+            {...paging("oldPage", data.oldTotal, pages.old)}
         />
       )}
     </main>

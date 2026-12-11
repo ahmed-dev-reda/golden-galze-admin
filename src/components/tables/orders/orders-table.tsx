@@ -17,10 +17,7 @@ import {
 import { PaymentStatusBadge } from "@/components/dashboard/order-badges";
 import { OrderAddress } from "@/components/dashboard/order-address";
 import { OrderStatusControl } from "@/components/dashboard/order-status-control";
-import {
-  PostponeOrderButton,
-  type PostponeOption,
-} from "@/components/dashboard/postpone-order-button";
+import { PostponeOrderButton } from "@/components/dashboard/postpone-order-button";
 import { WhatsAppOrderButton } from "@/components/dashboard/whatsapp-order-button";
 import {
   formatCurrency,
@@ -33,7 +30,6 @@ type Props = {
   rows: AdminOrderRow[];
   total: number;
   emptyMessage: string;
-  postponeOptions?: PostponeOption[];
   page?: number;
   totalPages?: number;
   prevHref?: string | null;
@@ -45,7 +41,6 @@ export default function OrdersTable({
   rows,
   total,
   emptyMessage,
-  postponeOptions = [],
   page = 1,
   totalPages = 1,
   prevHref,
@@ -166,10 +161,7 @@ export default function OrdersTable({
                       <div className="flex flex-wrap items-center justify-end gap-3">
                         <WhatsAppOrderButton phone={order.customerPhone} />
                       </div>
-                      <PostponeOrderButton
-                        orderId={order.id}
-                        options={postponeOptions}
-                      />
+                      <PostponeOrderButton orderId={order.id} />
                     </div>
                   </TableCell>
                 </TableRow>

@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { CalendarClock, Loader2 } from "lucide-react";
 
@@ -16,72 +14,49 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
-import {
-  postponeFormSchema,
-  type PostponeFormValues,
-} from "@/lib/validations/order";
-import { firstZodError } from "@/lib/validations/utils";
+import { cairoBusinessDate } from "@/lib/business-date";
+import { deliveryDateLabel } from "@/lib/order-format";
 
-export type PostponeOption = {
-  value: string;
-  label: string;
-};
+const DAY_OFFSETS = [0, 1, 2] as const;
+const DAY_LABELS = ["النهاردة", "بكرة", "بعد بكرة"] as const;
 
 /**
- * "تأجيل الطلب" button. It reveals a select with tomorrow / day after
- * (labelled with the Arabic day name and date) and saves on selection.
+ * "تأجيل الطلب" button. It reveals a select with the three coming delivery
+ * days (today, tomorrow, and the day after) and saves on selection.
  */
-export function PostponeOrderButton({
-  orderId,
-  options,
-}: {
-  orderId: string;
-  options: PostponeOption[];
-}) {
+export function PostponeOrderButton({ orderId }: { orderId: string }) {
   const router = useRouter();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState("");
   const [pending, startTransition] = useTransition();
 
-  const {
-    clearErrors,
-    control,
-    formState: { errors },
-    reset,
-    setError,
-  } = useForm<PostponeFormValues>({
-    resolver: zodResolver(postponeFormSchema),
-    mode: "onChange",
-    defaultValues: { deliveryDate: "" },
+  const options = DAY_OFFSETS.map((offset, index) => {
+    const value = cairoBusinessDate(offset);
+    return {
+      value,
+      label: `${DAY_LABELS[index]} – ${deliveryDateLabel(value)}`,
+    };
   });
 
-  if (options.length === 0) return null;
-
-  function postpone(next: string, previous: string) {
+  function postpone(next: string) {
     if (pending || !next) return;
 
-    const parsed = postponeFormSchema.safeParse({ deliveryDate: next });
-    if (!parsed.success) {
-      reset({ deliveryDate: previous });
-      setError("deliveryDate", { message: firstZodError(parsed.error) });
-      toast(firstZodError(parsed.error), "error");
-      return;
-    }
-    clearErrors("deliveryDate");
-
     startTransition(async () => {
-      const result = await postponeOrderDelivery(
-        orderId,
-        parsed.data.deliveryDate,
-      );
+      const result = await postponeOrderDelivery(orderId, next);
       if (result.error) {
-        // Put the select back on the last value the server accepted.
-        reset({ deliveryDate: previous });
+        // Clear the choice so the same day can be retried.
+        setSelected("");
         toast(result.error, "error");
         return;
       }
       setOpen(false);
-      toast("تم تأجيل الطلب.");
+      setSelected("");
+      toast(
+        result.deliveryDate
+          ? `تم تأجيل الطلب إلى ${deliveryDateLabel(result.deliveryDate)}.`
+          : "تم تأجيل الطلب.",
+      );
       router.refresh();
     });
   }
@@ -107,43 +82,30 @@ export function PostponeOrderButton({
       {open && (
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="text-xs text-muted-foreground">التأجيل إلى</span>
-          <Controller
-            control={control}
-            name="deliveryDate"
-            render={({ field }) => (
-              <Select
-                dir="rtl"
-                value={field.value}
-                disabled={pending}
-                onValueChange={(next) => {
-                  const previous = field.value;
-                  field.onChange(next);
-                  postpone(next, previous);
-                }}
-              >
-                <SelectTrigger
-                  size="sm"
-                  aria-label="تاريخ تأجيل الطلب"
-                  aria-invalid={Boolean(errors.deliveryDate)}
-                  className="min-w-48"
-                >
-                  <SelectValue placeholder="اختر اليوم" />
-                </SelectTrigger>
-                <SelectContent>
-                  {options.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
-          {errors.deliveryDate && (
-            <span role="alert" className="text-xs text-destructive">
-              {errors.deliveryDate.message}
-            </span>
-          )}
+          <Select
+            dir="rtl"
+            value={selected}
+            disabled={pending}
+            onValueChange={(next) => {
+              setSelected(next);
+              postpone(next);
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              aria-label="تاريخ تأجيل الطلب"
+              className="min-w-52"
+            >
+              <SelectValue placeholder="اختر اليوم" />
+            </SelectTrigger>
+            <SelectContent>
+              {options.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       )}
     </div>

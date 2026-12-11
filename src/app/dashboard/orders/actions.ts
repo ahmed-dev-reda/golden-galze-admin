@@ -57,13 +57,14 @@ export async function updateOrderStatus(
 }
 
 /**
- * Moves an order to tomorrow or the day after, using the Cairo business date.
- * The stored column is the live `dilivery_date` text date column.
+ * Moves an order to one of the three coming Cairo business dates (today,
+ * tomorrow, or the day after). The stored column is the live `dilivery_date`
+ * text date column.
  */
 export async function postponeOrderDelivery(
   orderId: string,
   deliveryDate: string,
-): Promise<{ success?: true; error?: string }> {
+): Promise<{ success?: true; error?: string; deliveryDate?: string }> {
   await requireAdmin();
 
   const parsed = postponeOrderSchema.safeParse({ orderId, deliveryDate });
@@ -71,11 +72,13 @@ export async function postponeOrderDelivery(
     return { error: firstZodError(parsed.error) };
   }
 
-  if (
-    parsed.data.deliveryDate !== cairoBusinessDate(1) &&
-    parsed.data.deliveryDate !== cairoBusinessDate(2)
-  ) {
-    return { error: "التأجيل متاح ليوم بكرة أو بعد بكرة فقط." };
+  const allowedDates = new Set([
+    cairoBusinessDate(0),
+    cairoBusinessDate(1),
+    cairoBusinessDate(2),
+  ]);
+  if (!allowedDates.has(parsed.data.deliveryDate)) {
+    return { error: "التأجيل متاح خلال التلات أيام الجاية فقط." };
   }
 
   const supabase = await createClient();
@@ -104,5 +107,5 @@ export async function postponeOrderDelivery(
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/orders");
   revalidatePath(`/dashboard/orders/${parsed.data.orderId}`);
-  return { success: true };
+  return { success: true, deliveryDate: parsed.data.deliveryDate };
 }

@@ -4,10 +4,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { getAdminOrderDetails } from "@/lib/data/orders";
-import { cairoBusinessDate } from "@/lib/business-date";
 import {
   DATE_GROUP_LABELS,
-  deliveryDateLabel,
   formatCurrency,
   formatOrderDate,
 } from "@/lib/order-format";
@@ -59,13 +57,6 @@ async function OrderDetails({ id }: { id: string }) {
   const details = await getAdminOrderDetails(id);
   if (!details) notFound();
   const { order } = details;
-
-  const tomorrowDate = cairoBusinessDate(1);
-  const thirdDate = cairoBusinessDate(2);
-  const postponeOptions = [
-    { value: tomorrowDate, label: `بكرة – ${deliveryDateLabel(tomorrowDate)}` },
-    { value: thirdDate, label: `بعد بكرة – ${deliveryDateLabel(thirdDate)}` },
-  ];
 
   return (
     <main className="space-y-5" dir="rtl">
@@ -148,10 +139,7 @@ async function OrderDetails({ id }: { id: string }) {
             <div className="max-w-sm space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <WhatsAppOrderButton phone={order.customerPhone} />
-                <PostponeOrderButton
-                  orderId={order.id}
-                  options={postponeOptions}
-                />
+                <PostponeOrderButton orderId={order.id} />
                 <OrderStatusControl orderId={order.id} status={order.status} />
               </div>
             </div>
