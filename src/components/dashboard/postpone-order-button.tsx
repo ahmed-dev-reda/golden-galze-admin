@@ -1,13 +1,20 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { CalendarClock, Loader2 } from "lucide-react";
 
 import { postponeOrderDelivery } from "@/app/dashboard/orders/actions";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import {
   postponeFormSchema,
@@ -36,21 +43,31 @@ export function PostponeOrderButton({
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const { register, formState: { errors } } = useForm<PostponeFormValues>({
+  const {
+    clearErrors,
+    control,
+    formState: { errors },
+    reset,
+    setError,
+  } = useForm<PostponeFormValues>({
     resolver: zodResolver(postponeFormSchema),
-    defaultValues: { deliveryDate: options[0]?.value ?? "" },
+    mode: "onChange",
+    defaultValues: { deliveryDate: "" },
   });
 
   if (options.length === 0) return null;
 
-  function postpone(next: string) {
+  function postpone(next: string, previous: string) {
     if (pending || !next) return;
 
     const parsed = postponeFormSchema.safeParse({ deliveryDate: next });
     if (!parsed.success) {
+      reset({ deliveryDate: previous });
+      setError("deliveryDate", { message: firstZodError(parsed.error) });
       toast(firstZodError(parsed.error), "error");
       return;
     }
+    clearErrors("deliveryDate");
 
     startTransition(async () => {
       const result = await postponeOrderDelivery(
@@ -58,6 +75,8 @@ export function PostponeOrderButton({
         parsed.data.deliveryDate,
       );
       if (result.error) {
+        // Put the select back on the last value the server accepted.
+        reset({ deliveryDate: previous });
         toast(result.error, "error");
         return;
       }
@@ -66,8 +85,6 @@ export function PostponeOrderButton({
       router.refresh();
     });
   }
-
-  const dateField = register("deliveryDate");
 
   return (
     <div className="flex flex-col items-end gap-2">
@@ -90,23 +107,38 @@ export function PostponeOrderButton({
       {open && (
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="text-xs text-muted-foreground">التأجيل إلى</span>
-          <select
-            dir="rtl"
-            aria-label="تاريخ تأجيل الطلب"
-            disabled={pending}
-            className="h-9 cursor-pointer rounded-md border border-input bg-background px-2 text-xs font-semibold disabled:cursor-wait disabled:opacity-60"
-            {...dateField}
-            onChange={(event) => {
-              void dateField.onChange(event);
-              postpone(event.target.value);
-            }}
-          >
-            {options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          <Controller
+            control={control}
+            name="deliveryDate"
+            render={({ field }) => (
+              <Select
+                dir="rtl"
+                value={field.value}
+                disabled={pending}
+                onValueChange={(next) => {
+                  const previous = field.value;
+                  field.onChange(next);
+                  postpone(next, previous);
+                }}
+              >
+                <SelectTrigger
+                  size="sm"
+                  aria-label="تاريخ تأجيل الطلب"
+                  aria-invalid={Boolean(errors.deliveryDate)}
+                  className="min-w-48"
+                >
+                  <SelectValue placeholder="اختر اليوم" />
+                </SelectTrigger>
+                <SelectContent>
+                  {options.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
           {errors.deliveryDate && (
             <span role="alert" className="text-xs text-destructive">
               {errors.deliveryDate.message}
