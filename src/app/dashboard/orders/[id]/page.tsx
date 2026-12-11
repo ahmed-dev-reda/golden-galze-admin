@@ -4,28 +4,27 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { getAdminOrderDetails } from "@/lib/data/orders";
+import { getAdminProducts } from "@/lib/data/products";
 import {
   DATE_GROUP_LABELS,
   formatCurrency,
   formatOrderDate,
+  isCancelledStatus,
+  numericValue,
 } from "@/lib/order-format";
 import {
   OrderDateGroupBadge,
   OrderStatusBadge,
   PaymentStatusBadge,
 } from "@/components/dashboard/order-badges";
+import {
+  OrderItemsEditor,
+  type OrderItemEditorProduct,
+} from "@/components/dashboard/order-items-editor";
 import { OrderStatusControl } from "@/components/dashboard/order-status-control";
 import { OrderAddress } from "@/components/dashboard/order-address";
 import { PostponeOrderButton } from "@/components/dashboard/postpone-order-button";
 import { WhatsAppOrderButton } from "@/components/dashboard/whatsapp-order-button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Detail } from "@/components/dashboard/detail";
 
 const orderIdPattern =
@@ -57,6 +56,38 @@ async function OrderDetails({ id }: { id: string }) {
   const details = await getAdminOrderDetails(id);
   if (!details) notFound();
   const { order } = details;
+
+  const products = await getAdminProducts();
+  const productOptions: OrderItemEditorProduct[] = products.map((donut) => ({
+    id: donut.id,
+    name: typeof donut.name === "string" ? donut.name : "منتج",
+    price: numericValue(donut.price) ?? 0,
+    discountPrice: numericValue(donut.discount_price),
+    isAvailable: donut.is_available === true,
+    todayStock: numericValue(donut.today_stock),
+  }));
+  const knownProductIds = new Set(productOptions.map((product) => product.id));
+  for (const item of order.items) {
+    if (knownProductIds.has(item.productId)) continue;
+    productOptions.push({
+      id: item.productId,
+      name: item.name,
+      price: item.unitPrice,
+      discountPrice: null,
+      isAvailable: false,
+      todayStock: null,
+      missing: true,
+    });
+  }
+
+  const normalizedStatus = order.status.trim().toUpperCase();
+  const canEditItems =
+    !isCancelledStatus(normalizedStatus) && normalizedStatus !== "DELIVERED";
+  const itemLockReason = isCancelledStatus(normalizedStatus)
+    ? "لا يمكن تعديل منتجات طلب ملغى."
+    : normalizedStatus === "DELIVERED"
+      ? "لا يمكن تعديل منتجات طلب تم توصيله."
+      : undefined;
 
   return (
     <main className="space-y-5" dir="rtl">
@@ -148,37 +179,20 @@ async function OrderDetails({ id }: { id: string }) {
       </section>
 
       <section className="rounded-xl border bg-card p-4 sm:p-5">
-        <h2 className="mb-3 text-lg font-semibold">المنتجات والكميات</h2>
-        {order.items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            لا توجد منتجات مسجلة لهذا الطلب.
-          </p>
-        ) : (
-          <div className="overflow-x-auto rounded-lg border">
-            <Table className="min-w-[420px] text-right text-sm">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>المنتج</TableHead>
-                  <TableHead>الكمية</TableHead>
-                  <TableHead>سعر القطعة</TableHead>
-                  <TableHead>الإجمالي</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {order.items.map((item, index) => (
-                  <TableRow key={`${item.name}-${index}`}>
-                    <TableCell>{item.name}</TableCell>
-                    <TableCell>{item.quantity}</TableCell>
-                    <TableCell>{formatCurrency(item.unitPrice)}</TableCell>
-                    <TableCell>
-                      {formatCurrency(item.unitPrice * item.quantity)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+        <OrderItemsEditor
+          orderId={order.id}
+          items={order.items.map((item) => ({
+            productId: item.productId,
+            name: item.name,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+          }))}
+          products={productOptions}
+          deliveryFee={order.deliveryFee}
+          canEdit={canEditItems}
+          lockReason={itemLockReason}
+          stockWillChange={canEditItems && order.dateGroup === "today"}
+        />
       </section>
     </main>
   );

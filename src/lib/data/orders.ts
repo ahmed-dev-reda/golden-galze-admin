@@ -131,6 +131,7 @@ export async function getOrderItemsForOrders(
     if (!orderId) continue;
     const items = result.get(orderId) ?? [];
     items.push({
+      productId,
       name: productId,
       quantity: numericValue(raw.quantity) ?? 0,
       unitPrice: numericValue(raw.unit_price) ?? 0,
@@ -179,7 +180,7 @@ async function decorateMany(
     new Set(
       Array.from(itemsById.values())
         .flat()
-        .map((item) => item.name)
+        .map((item) => item.productId)
         .filter(Boolean),
     ),
   );
@@ -192,7 +193,7 @@ async function decorateMany(
       const date = deliveryDateOf(row);
       const items = (itemsById.get(id) ?? []).map((item) => ({
         ...item,
-        name: names.get(item.name) ?? "منتج محذوف",
+        name: names.get(item.productId) ?? "منتج محذوف",
       }));
 
       return {
@@ -441,8 +442,8 @@ export async function getAdminDashboardData() {
   for (const items of todayItems.values()) {
     for (const item of items) {
       soldByProduct.set(
-        item.name,
-        (soldByProduct.get(item.name) ?? 0) + item.quantity,
+        item.productId,
+        (soldByProduct.get(item.productId) ?? 0) + item.quantity,
       );
     }
   }

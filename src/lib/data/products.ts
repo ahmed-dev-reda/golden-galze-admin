@@ -60,8 +60,8 @@ export async function getAdminProductsWithTodaySales() {
   for (const items of itemsByOrder.values()) {
     for (const item of items) {
       soldByProduct.set(
-        item.name,
-        (soldByProduct.get(item.name) ?? 0) + item.quantity,
+        item.productId,
+        (soldByProduct.get(item.productId) ?? 0) + item.quantity,
       );
     }
   }

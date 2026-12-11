@@ -32,6 +32,9 @@ export const PAYMENT_STATUS_LABELS: Record<string, string> = {
 export const CURRENCY = "EGP";
 
 export type AdminOrderItem = {
+  /** The referenced `donuts.id`; empty when the stored item is unreadable. */
+  productId: string;
+  /** Product name for display; falls back to "منتج محذوف". */
   name: string;
   quantity: number;
   unitPrice: number;
