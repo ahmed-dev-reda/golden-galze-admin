@@ -13,7 +13,10 @@ import {
   isCancelledStatus,
   paymentStatusLabel,
 } from "@/lib/order-format";
-import { OrderStatusBadge, PaymentStatusBadge } from "@/components/dashboard/order-badges";
+import {
+  OrderStatusBadge,
+  PaymentStatusBadge,
+} from "@/components/dashboard/order-badges";
 import { OrderAddress } from "@/components/dashboard/order-address";
 import { Detail } from "@/components/dashboard/detail";
 import { WhatsAppOrderButton } from "@/components/dashboard/whatsapp-order-button";
@@ -118,12 +121,8 @@ async function ClientDetails({ id }: { id: string }) {
 
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="اسم العميل" value={customer.name} />
-          <Detail label="رقم الهاتف" value={customer.phone} dir="ltr" />
-          <Detail
-            label="رقم بديل"
-            value={customer.alternate_phone ?? "—"}
-            dir="ltr"
-          />
+          <Detail label="رقم الهاتف" value={customer.phone} />
+          <Detail label="رقم بديل" value={customer.alternate_phone ?? "—"} />
           <Detail
             label="حالة العميل"
             value={customer.is_blocked ? "محظور" : "نشط"}
@@ -132,10 +131,7 @@ async function ClientDetails({ id }: { id: string }) {
             label="تاريخ التسجيل"
             value={formatOrderDate(customer.created_at)}
           />
-          <Detail
-            label="آخر طلب"
-            value={formatOrderDate(lastOrderAt)}
-          />
+          <Detail label="آخر طلب" value={formatOrderDate(lastOrderAt)} />
           <div className="sm:col-span-2 lg:col-span-3">
             <dt className="text-xs font-semibold text-muted-foreground">
               العنوان
@@ -210,9 +206,6 @@ async function ClientDetails({ id }: { id: string }) {
                       <TableCell>
                         <div className="flex flex-col items-start gap-1">
                           <PaymentStatusBadge method={order.paymentMethod} />
-                          <span className="text-xs text-muted-foreground">
-                            {paymentStatusLabel(order.paymentStatus)}
-                          </span>
                         </div>
                       </TableCell>
                       <TableCell>

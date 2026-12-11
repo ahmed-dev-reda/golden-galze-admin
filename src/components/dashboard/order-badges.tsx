@@ -3,7 +3,6 @@ import {
   DATE_GROUP_LABELS,
   isCancelledStatus,
   paymentMethodLabel,
-  paymentStatusLabel,
   statusLabel,
   type OrderDateGroup,
 } from "@/lib/order-format";
@@ -56,27 +55,18 @@ export function OrderStatusBadge({ status }: { status: string }) {
 
 export function PaymentStatusBadge({
   method,
-  status = "",
+  
 }: {
   method: string;
-  status?: string;
+
 }) {
-  const normalizedStatus = status.trim().toUpperCase();
-  const statusVariant =
-    normalizedStatus === "REJECTED"
-      ? "destructive"
-      : normalizedStatus === "VERIFIED" || normalizedStatus === "PAID"
-        ? "default"
-        : normalizedStatus === "PENDING_VERIFICATION"
-          ? "secondary"
-          : "outline";
 
   return (
     <div className="flex flex-col items-center gap-1">
       <Badge variant={method === "instapay" ? "secondary" : "outline"}>
         {paymentMethodLabel(method)}
       </Badge>
-      <Badge variant={statusVariant}>{paymentStatusLabel(status)}</Badge>
+     
     </div>
   );
 }

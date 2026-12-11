@@ -67,6 +67,7 @@ export default function OrdersTable({
               <TableHead className="text-center">حالة الطلب</TableHead>
 
               <TableHead>تاريخ الطلب</TableHead>
+              <TableHead>تاريخ التسليم</TableHead>
               <TableHead className="text-left">الإجراءات</TableHead>
             </TableRow>
           </TableHeader>
@@ -138,10 +139,7 @@ export default function OrdersTable({
                     {formatCurrency(order.total)}
                   </TableCell>
                   <TableCell>
-                    <PaymentStatusBadge
-                      method={order.payment_method}
-                      status={order.payment_status}
-                    />
+                    <PaymentStatusBadge method={order.payment_method} />
                   </TableCell>
                   <TableCell className="text-center">
                     <OrderStatusControl
@@ -154,6 +152,13 @@ export default function OrdersTable({
                     <p className="flex items-center gap-1 text-xs text-muted-foreground">
                       <Clock3 className="size-3" />
                       {formatOrderDate(order.created_at)}
+                    </p>
+                  </TableCell>
+                  <TableCell>
+                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <Clock3 className="size-3" />
+                      {order.deliveryDate}
+                      {}
                     </p>
                   </TableCell>
                   <TableCell>
