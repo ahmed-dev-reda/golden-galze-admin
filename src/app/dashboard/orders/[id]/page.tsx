@@ -26,7 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Detail } from "./detail";
+import { Detail } from "@/components/dashboard/detail";
 
 const orderIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,10 +79,7 @@ async function OrderDetails({ id }: { id: string }) {
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <OrderDateGroupBadge group={order.dateGroup} />
           <OrderStatusBadge status={order.status} />
-          <PaymentStatusBadge
-            method={order.paymentMethod}
-            status={order.paymentStatus}
-          />
+          <PaymentStatusBadge method={order.paymentMethod} />
         </div>
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="اسم العميل" value={order.customerName} />

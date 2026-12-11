@@ -9,6 +9,7 @@ import {
 import { getAdminCustomers } from "@/lib/data/customers";
 import ClientsTableActions from "./clients-table-actions";
 
+import Link from "next/link";
 import { connection } from "next/server";
 import { getAdminOrders } from "@/lib/data/orders";
 
@@ -64,16 +65,31 @@ export default async function ClientsTable({
               );
               return (
                 <TableRow key={customer.id}>
-                  <TableCell className="text-right">{customer.name}</TableCell>
+                  <TableCell className="text-right">
+                    <Link
+                      href={`/dashboard/clients/${customer.id}`}
+                      className="font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      {customer.name}
+                    </Link>
+                  </TableCell>
                   <TableCell className="text-right">{customer.phone}</TableCell>
                   <TableCell className="text-right">
                     {customer.is_blocked ? "محظور" : "نشط"}
                   </TableCell>
                   <TableCell className="text-right">
-                    {userOrders ? userOrders.length : 0}
+                    {userOrders.length}
                   </TableCell>
                   <TableCell className="text-left">
-                    <ClientsTableActions customer={customer} />
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <Link
+                        href={`/dashboard/clients/${customer.id}`}
+                        className="text-xs font-semibold text-primary underline-offset-4 hover:underline"
+                      >
+                        عرض الملف
+                      </Link>
+                      <ClientsTableActions customer={customer} />
+                    </div>
                   </TableCell>
                 </TableRow>
               );

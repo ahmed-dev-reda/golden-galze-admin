@@ -50,6 +50,7 @@ export async function setCustomerBlocked(
   }
 
   revalidatePath("/dashboard/clients");
+  revalidatePath(`/dashboard/clients/${parsed.data.customerId}`);
   revalidatePath("/dashboard/clients/blocked");
   return {};
 }

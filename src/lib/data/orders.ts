@@ -554,3 +554,28 @@ export async function getAdminOrderDetails(id: string) {
   if (!row) return null;
   return { order: row };
 }
+
+/**
+ * Every order that belongs to one customer, newest first, with its items and
+ * joined customer fields so the customer profile page can render it directly.
+ */
+export async function getAdminCustomerOrders(
+  customerId: string,
+): Promise<AdminOrderRow[]> {
+  await requireAdmin();
+  if (!UUID_PATTERN.test(customerId)) return [];
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("orders")
+    .select("*")
+    .eq("customer_id", customerId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+
+  const rows = (data ?? []) as unknown as RawRow[];
+  if (rows.length === 0) return [];
+
+  const customers = await fetchCustomers(supabase, [customerId]);
+  return decorate(supabase, rows, customers);
+}
