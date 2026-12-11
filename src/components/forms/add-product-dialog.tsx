@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import { createDonut } from "@/app/dashboard/products/actions";
+import { createProduct } from "@/app/dashboard/products/actions";
 import { useToast } from "@/components/ui/toast";
 import type { Donut } from "@/components/tables/products/products-table";
 
@@ -21,14 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { DONUT_CATEGORIES } from "@/lib/donut-categories";
+import { buildCategoryOptions } from "@/lib/product-categories";
 import {
   productFormSchema,
   type ProductFormValues,
@@ -36,19 +29,24 @@ import {
 import { CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react";
 
 import { FieldError } from "./field-error";
+import { ProductCategoryField } from "./product-category-field";
 
 const initialValues: ProductFormValues = {
   name: "",
   price: "",
+  discountPrice: "",
   todayStock: "",
   image: null,
   isAvailable: true,
   category: "",
 };
 
-export default function AddDonutDialog({
+export default function AddProductDialog({
+  categories = [],
   onCreated,
 }: {
+  /** Categories already used by the products list. */
+  categories?: string[];
   onCreated: (product: Donut) => void;
 }) {
   const { toast } = useToast();
@@ -96,6 +94,7 @@ export default function AddDonutDialog({
     const formData = new FormData();
     formData.set("name", values.name);
     formData.set("price", values.price);
+    formData.set("discount_price", values.discountPrice);
     formData.set("today_stock", values.todayStock);
     formData.set("is_available", String(values.isAvailable));
     formData.set("category", values.category);
@@ -104,7 +103,7 @@ export default function AddDonutDialog({
     }
 
     try {
-      const result = await createDonut(formData);
+      const result = await createProduct(formData);
       if ("error" in result) {
         toast(result.error, "error");
         return;
@@ -112,9 +111,9 @@ export default function AddDonutDialog({
 
       onCreated(result.product);
       setSuccess(true);
-      toast("تمت إضافة الدونات بنجاح.");
+      toast("تمت إضافة المنتج بنجاح.");
     } catch {
-      toast("حدث خطأ أثناء إضافة الدونات", "error");
+      toast("حدث خطأ أثناء إضافة المنتج", "error");
     }
   }
 
@@ -134,18 +133,18 @@ export default function AddDonutDialog({
       <DialogTrigger asChild className="fixed left-10 bottom-10 ">
         <Button>
           <Plus className="ml-2 h-4 w-4" />
-          إضافة دونات جديدة
+          إضافة منتج جديد
         </Button>
       </DialogTrigger>
 
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[400px]"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[420px]"
         dir="rtl"
       >
         <DialogHeader>
-          <DialogTitle>إضافة دونات جديدة</DialogTitle>
+          <DialogTitle>إضافة منتج جديد</DialogTitle>
           <DialogDescription>
-            أدخل بيانات الدونات لإضافتها إلى المتجر.
+            أدخل بيانات المنتج لإضافتها إلى المتجر.
           </DialogDescription>
         </DialogHeader>
 
@@ -159,7 +158,7 @@ export default function AddDonutDialog({
               aria-hidden="true"
             />
             <p className="text-sm text-muted-foreground">
-              جارٍ إضافة الدونات...
+              جارٍ إضافة المنتج...
             </p>
           </div>
         ) : success ? (
@@ -169,7 +168,7 @@ export default function AddDonutDialog({
           >
             <CheckCircle2 className="size-10 text-primary" aria-hidden="true" />
             <p className="text-center text-sm font-medium">
-              تمت إضافة الدونات بنجاح
+              تمت إضافة المنتج بنجاح
             </p>
           </div>
         ) : (
@@ -179,9 +178,9 @@ export default function AddDonutDialog({
             noValidate
           >
             <div className="space-y-2">
-              <Label htmlFor="donut-name">اسم الدونات</Label>
+              <Label htmlFor="product-name">اسم المنتج</Label>
               <Input
-                id="donut-name"
+                id="product-name"
                 placeholder="مثال: شوكولاتة"
                 aria-invalid={Boolean(errors.name)}
                 {...register("name")}
@@ -189,24 +188,42 @@ export default function AddDonutDialog({
               <FieldError message={errors.name?.message} />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="donut-price">السعر (جنيه)</Label>
-              <Input
-                id="donut-price"
-                type="number"
-                min="0.01"
-                step="0.01"
-                placeholder="50"
-                aria-invalid={Boolean(errors.price)}
-                {...register("price")}
-              />
-              <FieldError message={errors.price?.message} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="product-price">السعر الفعلي (جنيه)</Label>
+                <Input
+                  id="product-price"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  placeholder="50"
+                  aria-invalid={Boolean(errors.price)}
+                  {...register("price")}
+                />
+                <FieldError message={errors.price?.message} />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="product-discount-price">
+                  سعر الخصم (جنيه)
+                </Label>
+                <Input
+                  id="product-discount-price"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  placeholder="اختياري"
+                  aria-invalid={Boolean(errors.discountPrice)}
+                  {...register("discountPrice")}
+                />
+                <FieldError message={errors.discountPrice?.message} />
+              </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="donut-stock">مخزون اليوم (اختياري)</Label>
+              <Label htmlFor="product-stock">مخزون اليوم (اختياري)</Label>
               <Input
-                id="donut-stock"
+                id="product-stock"
                 type="number"
                 min="0"
                 step="any"
@@ -221,35 +238,19 @@ export default function AddDonutDialog({
               </p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="donut-category">نوع الدونات</Label>
-              <Controller
-                control={control}
-                name="category"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="donut-category" className="w-full">
-                      <SelectValue placeholder="اختر النوع" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DONUT_CATEGORIES.map((category) => (
-                        <SelectItem key={category} value={category}>
-                          {category}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              <FieldError message={errors.category?.message} />
-            </div>
+            <ProductCategoryField
+              control={control}
+              id="product-category"
+              options={buildCategoryOptions(categories)}
+              error={errors.category?.message}
+            />
 
             <div className="space-y-2">
-              <Label htmlFor="donut-image">صورة الدونات</Label>
+              <Label htmlFor="product-image">صورة المنتج</Label>
 
               {!preview && (
                 <Input
-                  id="donut-image"
+                  id="product-image"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   onChange={(event) =>
@@ -268,7 +269,7 @@ export default function AddDonutDialog({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={preview}
-                    alt="معاينة صورة الدونات"
+                    alt="معاينة صورة المنتج"
                     className=" rounded-lg border object-cover"
                   />
 
@@ -286,9 +287,9 @@ export default function AddDonutDialog({
 
             <div className="flex items-center justify-between rounded-lg border p-4">
               <div className="space-y-1">
-                <Label htmlFor="donut-available">متاح للطلب</Label>
+                <Label htmlFor="product-available">متاح للطلب</Label>
                 <p className="text-sm text-muted-foreground">
-                  تحديد إمكانية طلب الدونات من المتجر
+                  تحديد إمكانية طلب المنتج من المتجر
                 </p>
               </div>
 
@@ -297,7 +298,7 @@ export default function AddDonutDialog({
                 name="isAvailable"
                 render={({ field }) => (
                   <Switch
-                    id="donut-available"
+                    id="product-available"
                     checked={field.value}
                     onCheckedChange={field.onChange}
                   />
@@ -316,7 +317,7 @@ export default function AddDonutDialog({
               </Button>
 
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "جاري الإضافة..." : "إضافة الدونات"}
+                {isSubmitting ? "جاري الإضافة..." : "إضافة المنتج"}
               </Button>
             </div>
           </form>

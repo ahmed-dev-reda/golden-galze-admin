@@ -21,10 +21,48 @@ type UpdateProductActionResult = { error: string } | { product: Donut };
 
 const invalidProductMessage = "يرجى التحقق من بيانات المنتج.";
 const saveProductErrorMessage = "تعذر حفظ المنتج، يرجى المحاولة مرة أخرى.";
+const missingDiscountPriceMessage =
+  "سعر الخصم محتاج تحديث قاعدة البيانات أول مرة. شغّل كود SQL المرفق (إضافة عمود discount_price) ثم حاول الحفظ تاني.";
 
 function getString(formData: FormData, key: string) {
   const value = formData.get(key);
   return typeof value === "string" ? value : "";
+}
+
+function isMissingDiscountPriceColumn(error: {
+  message?: string;
+  details?: string;
+  hint?: string;
+}) {
+  const text = [error.message, error.details, error.hint]
+    .filter(Boolean)
+    .join(" ");
+  return /discount_price/i.test(text);
+}
+
+type ProductInput = NonNullable<ReturnType<typeof readProductInput>>;
+
+/**
+ * Builds the database row for a product. `discount_price` is omitted only when
+ * retrying after a missing-column error, so the other fields can still save
+ * until the migration runs.
+ */
+function productRow(
+  product: ProductInput,
+  imageUrl: string | null,
+  includeDiscountPrice = true,
+) {
+  return {
+    name: product.name,
+    price: product.price,
+    ...(includeDiscountPrice
+      ? { discount_price: product.discount_price }
+      : {}),
+    category: product.category,
+    is_available: product.is_available,
+    today_stock: product.today_stock,
+    image_url: imageUrl,
+  };
 }
 
 /**
@@ -35,6 +73,7 @@ function readProductInput(formData: FormData) {
   const parsed = productFormDataSchema.safeParse({
     name: getString(formData, "name").trim(),
     price: getString(formData, "price").trim(),
+    discount_price: getString(formData, "discount_price").trim(),
     today_stock: getString(formData, "today_stock").trim(),
     category: getString(formData, "category"),
     is_available: getString(formData, "is_available"),
@@ -45,6 +84,10 @@ function readProductInput(formData: FormData) {
   return {
     name: parsed.data.name,
     price: Number(parsed.data.price),
+    discount_price:
+      parsed.data.discount_price === ""
+        ? null
+        : Number(parsed.data.discount_price),
     category: parsed.data.category,
     is_available: parsed.data.is_available === "true",
     today_stock:
@@ -62,7 +105,7 @@ function readImage(formData: FormData): { image: File | null } | null {
   return parsed.success ? { image: parsed.data } : null;
 }
 
-export async function createDonut(
+export async function createProduct(
   formData: FormData,
 ): Promise<CreateProductActionResult> {
   await requireAdmin();
@@ -81,26 +124,37 @@ export async function createDonut(
   try {
     if (image) imageUrl = await uploadDonutImage(image, supabase);
 
-    const { data, error } = await supabase
+    let result = await supabase
       .from("donuts")
-      .insert({
-        ...product,
-        image_url: imageUrl,
-      })
+      .insert(productRow(product, imageUrl))
       .select("*")
       .single();
 
-    if (error) {
-      console.error("Unable to create donut.", error);
+    // Until the discount_price migration runs, keep saving the rest of the
+    // product instead of failing the whole form.
+    if (result.error && isMissingDiscountPriceColumn(result.error)) {
+      if (product.discount_price !== null) {
+        console.error("Discount price column is missing.", result.error);
+        return { error: missingDiscountPriceMessage };
+      }
+      result = await supabase
+        .from("donuts")
+        .insert(productRow(product, imageUrl, false))
+        .select("*")
+        .single();
+    }
+
+    if (result.error) {
+      console.error("Unable to create product.", result.error);
       return { error: saveProductErrorMessage };
     }
-    if (!data) {
-      console.error("Unable to create donut: no product was returned.");
+    if (!result.data) {
+      console.error("Unable to create product: no product was returned.");
       return { error: saveProductErrorMessage };
     }
-    createdProduct = data;
+    createdProduct = result.data;
   } catch (error) {
-    console.error("Unable to create donut.", error);
+    console.error("Unable to create product.", error);
     return { error: saveProductErrorMessage };
   }
 
@@ -109,7 +163,7 @@ export async function createDonut(
   return { product: createdProduct };
 }
 
-export async function updateDonut(
+export async function updateProduct(
   formData: FormData,
 ): Promise<UpdateProductActionResult> {
   await requireAdmin();
@@ -118,6 +172,7 @@ export async function updateDonut(
     id: getString(formData, "id"),
     name: getString(formData, "name").trim(),
     price: getString(formData, "price").trim(),
+    discount_price: getString(formData, "discount_price").trim(),
     today_stock: getString(formData, "today_stock").trim(),
     category: getString(formData, "category"),
     is_available: getString(formData, "is_available"),
@@ -132,6 +187,10 @@ export async function updateDonut(
   const product = {
     name: parsed.data.name,
     price: Number(parsed.data.price),
+    discount_price:
+      parsed.data.discount_price === ""
+        ? null
+        : Number(parsed.data.discount_price),
     category: parsed.data.category,
     is_available: parsed.data.is_available === "true",
     today_stock:
@@ -151,7 +210,7 @@ export async function updateDonut(
       .maybeSingle();
 
     if (lookupError) {
-      console.error("Unable to find donut for update.", lookupError);
+      console.error("Unable to find product for update.", lookupError);
       return { error: saveProductErrorMessage };
     }
 
@@ -163,26 +222,38 @@ export async function updateDonut(
       parsed.data.remove_image === "true" ? null : existingProduct.image_url;
     if (image) imageUrl = await uploadDonutImage(image, supabase);
 
-    const { data, error } = await supabase
+    let result = await supabase
       .from("donuts")
-      .update({
-        ...product,
-        image_url: imageUrl,
-      })
+      .update(productRow(product, imageUrl))
       .eq("id", parsed.data.id)
       .select("*")
       .maybeSingle();
 
-    if (error) {
-      console.error("Unable to update donut.", error);
+    // A product without a discount can still be saved before the migration;
+    // only accepting a discount requires the new column.
+    if (result.error && isMissingDiscountPriceColumn(result.error)) {
+      if (product.discount_price !== null) {
+        console.error("Discount price column is missing.", result.error);
+        return { error: missingDiscountPriceMessage };
+      }
+      result = await supabase
+        .from("donuts")
+        .update(productRow(product, imageUrl, false))
+        .eq("id", parsed.data.id)
+        .select("*")
+        .maybeSingle();
+    }
+
+    if (result.error) {
+      console.error("Unable to update product.", result.error);
       return { error: saveProductErrorMessage };
     }
-    if (!data) {
+    if (!result.data) {
       return { error: "المنتج المطلوب غير موجود أو غير متاح للتعديل." };
     }
-    updatedProduct = data;
+    updatedProduct = result.data;
   } catch (error) {
-    console.error("Unable to update donut.", error);
+    console.error("Unable to update product.", error);
     return { error: saveProductErrorMessage };
   }
 

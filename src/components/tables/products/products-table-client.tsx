@@ -22,8 +22,8 @@ import {
 import ProductTableActions from "./product-table-actions";
 import { TodayStockEditor } from "./today-stock-editor";
 import { BulkTodayStockForm } from "./bulk-today-stock-form";
-import AddDonutDialog from "@/components/forms/add-donut-dialog";
-import EditDonutForm from "@/components/forms/edit-donut-form";
+import AddProductDialog from "@/components/forms/add-product-dialog";
+import EditProductForm from "@/components/forms/edit-product-form";
 import { deleteDonut } from "@/app/dashboard/products/actions";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
 import {
@@ -51,6 +51,13 @@ export default function ProductsTableClient({
   const editingDonut = editingId
     ? donuts.find((donut) => donut.id === editingId) ?? null
     : null;
+  const categories = Array.from(
+    new Set(
+      donuts
+        .map((donut) => donut.category?.trim())
+        .filter((category): category is string => Boolean(category)),
+    ),
+  );
 
   // Keep the Redux table in sync with the products loaded on the server.
   useEffect(() => {
@@ -98,7 +105,7 @@ export default function ProductsTableClient({
               </TableHead>
               <TableHead className="text-right">السعر</TableHead>
               <TableHead className="text-right">الحالة</TableHead>
-              <TableHead className="text-right">النوع</TableHead>
+              <TableHead className="text-right">الصنف</TableHead>
               <TableHead className="text-right">مخزون اليوم</TableHead>
               <TableHead className="text-left">الإجراءات</TableHead>
             </TableRow>
@@ -127,7 +134,17 @@ export default function ProductsTableClient({
                   </TableCell>
 
                   <TableCell className="font-medium">
-                    {formatPrice(donut.price)}
+                    {donut.discount_price === null ||
+                    donut.discount_price === undefined ? (
+                      formatPrice(donut.price)
+                    ) : (
+                      <span className="flex flex-col">
+                        <span className="text-xs text-muted-foreground line-through">
+                          {formatPrice(donut.price)}
+                        </span>
+                        <span>{formatPrice(Number(donut.discount_price))}</span>
+                      </span>
+                    )}
                   </TableCell>
 
                   <TableCell>
@@ -186,13 +203,15 @@ export default function ProductsTableClient({
           </TableFooter>
         </Table>
       </div>
-      <AddDonutDialog
+      <AddProductDialog
+        categories={categories}
         onCreated={(product) => dispatch(addProduct(product))}
       />
       {editingDonut && (
-        <EditDonutForm
+        <EditProductForm
           key={editingDonut.id}
           donut={editingDonut}
+          categories={categories}
           mode="modal"
           onClose={() => dispatch(setEditingId(null))}
           onUpdated={(product) => dispatch(updateProduct(product))}

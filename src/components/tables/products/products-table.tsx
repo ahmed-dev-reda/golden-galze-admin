@@ -7,6 +7,7 @@ export type Donut = {
   name: string;
   description: string | null;
   price: number;
+  discount_price: number | null;
   image_url: string | null;
   is_available: boolean;
   created_at: string;

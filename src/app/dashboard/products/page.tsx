@@ -41,7 +41,7 @@ function ProductsTableSkeleton() {
             </TableHead>
             <TableHead className="text-right">السعر</TableHead>
             <TableHead className="text-right">الحالة</TableHead>
-            <TableHead className="text-right">النوع</TableHead>
+            <TableHead className="text-right">الصنف</TableHead>
             <TableHead className="text-right">مخزون اليوم</TableHead>
             <TableHead className="text-left">الإجراءات</TableHead>
           </TableRow>
