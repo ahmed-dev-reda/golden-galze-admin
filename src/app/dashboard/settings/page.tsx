@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Skeleton } from "@/components/ui/skeleton";
+import ChangeEmailForm from "@/components/forms/change-email-form";
 import ChangePasswordForm from "@/components/forms/change-password-form";
 import StoreSettingsForm from "@/components/forms/store-settings-form";
+import { requireAdmin } from "@/lib/auth/admin";
 import { getAdminStoreSettings } from "@/lib/data/store-settings";
 
 export default function StoreSettingsPage() {
@@ -15,6 +17,7 @@ export default function StoreSettingsPage() {
 
 async function AdminStoreSettingsPage() {
   await connection();
+  const user = await requireAdmin();
   const settings = await getAdminStoreSettings();
 
   return (
@@ -26,6 +29,7 @@ async function AdminStoreSettingsPage() {
         </p>
       </div>
       <StoreSettingsForm initialSettings={settings} />
+      <ChangeEmailForm currentEmail={user.email ?? ""} />
       <ChangePasswordForm />
     </div>
   );

@@ -48,3 +48,18 @@ export const changePasswordSchema = z
   });
 
 export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
+
+export const changeEmailSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "أدخل البريد الإلكتروني الجديد.")
+    .max(254, "البريد الإلكتروني طويل جدًا.")
+    .regex(EMAIL_PATTERN, "البريد الإلكتروني غير صحيح."),
+  currentPassword: z
+    .string()
+    .min(1, "أدخل كلمة المرور الحالية أولًا.")
+    .max(1024, "كلمة المرور الحالية غير صحيحة."),
+});
+
+export type ChangeEmailFormValues = z.infer<typeof changeEmailSchema>;
