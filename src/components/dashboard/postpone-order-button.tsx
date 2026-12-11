@@ -14,30 +14,38 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
-import { cairoBusinessDate } from "@/lib/business-date";
+import { addDaysToDate } from "@/lib/business-date";
 import { deliveryDateLabel } from "@/lib/order-format";
 
-const DAY_OFFSETS = [0, 1, 2] as const;
-const DAY_LABELS = ["النهاردة", "بكرة", "بعد بكرة"] as const;
+const DAY_OFFSETS = [1, 2, 3] as const;
+const DAY_LABELS = ["بعد يوم", "بعد يومين", "بعد ٣ أيام"] as const;
 
 /**
- * "تأجيل الطلب" button. It reveals a select with the three coming delivery
- * days (today, tomorrow, and the day after) and saves on selection.
+ * "تأجيل الطلب" button. It reveals a select with the three days that follow
+ * the order's own delivery date (not today) and saves on selection.
  */
-export function PostponeOrderButton({ orderId }: { orderId: string }) {
+export function PostponeOrderButton({
+  orderId,
+  deliveryDate,
+}: {
+  orderId: string;
+  deliveryDate: string | null;
+}) {
   const router = useRouter();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState("");
   const [pending, startTransition] = useTransition();
 
-  const options = DAY_OFFSETS.map((offset, index) => {
-    const value = cairoBusinessDate(offset);
-    return {
-      value,
-      label: `${DAY_LABELS[index]} – ${deliveryDateLabel(value)}`,
-    };
-  });
+  const options = deliveryDate
+    ? DAY_OFFSETS.map((offset, index) => {
+        const value = addDaysToDate(deliveryDate, offset);
+        return {
+          value,
+          label: `${DAY_LABELS[index]} – ${deliveryDateLabel(value)}`,
+        };
+      })
+    : [];
 
   function postpone(next: string) {
     if (pending || !next) return;
@@ -68,7 +76,12 @@ export function PostponeOrderButton({ orderId }: { orderId: string }) {
         size="sm"
         variant="outline"
         aria-expanded={open}
-        disabled={pending}
+        disabled={pending || !deliveryDate}
+        title={
+          deliveryDate
+            ? "تأجيل تاريخ استلام الطلب"
+            : "الطلب من غير تاريخ استلام محدد"
+        }
         onClick={() => setOpen((current) => !current)}
       >
         {pending ? (
@@ -79,9 +92,11 @@ export function PostponeOrderButton({ orderId }: { orderId: string }) {
         تأجيل الطلب
       </Button>
 
-      {open && (
+      {open && deliveryDate && (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="text-xs text-muted-foreground">التأجيل إلى</span>
+          <span className="text-xs text-muted-foreground">
+            بعد {deliveryDateLabel(deliveryDate)}
+          </span>
           <Select
             dir="rtl"
             value={selected}

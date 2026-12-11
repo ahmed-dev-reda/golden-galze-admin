@@ -3,7 +3,8 @@
 import { revalidatePath, updateTag } from "next/cache";
 
 import { requireAdmin } from "@/lib/auth/admin";
-import { cairoBusinessDate } from "@/lib/business-date";
+import { addDaysToDate } from "@/lib/business-date";
+import { deliveryDateOf } from "@/lib/order-format";
 import { createClient } from "@/lib/supabase/server";
 import {
   orderStatusRequestSchema,
@@ -57,9 +58,8 @@ export async function updateOrderStatus(
 }
 
 /**
- * Moves an order to one of the three coming Cairo business dates (today,
- * tomorrow, or the day after). The stored column is the live `dilivery_date`
- * text date column.
+ * Moves an order to one of the three days that follow its current delivery
+ * date. The stored column is the live `dilivery_date` text date column.
  */
 export async function postponeOrderDelivery(
   orderId: string,
@@ -72,16 +72,39 @@ export async function postponeOrderDelivery(
     return { error: firstZodError(parsed.error) };
   }
 
-  const allowedDates = new Set([
-    cairoBusinessDate(0),
-    cairoBusinessDate(1),
-    cairoBusinessDate(2),
-  ]);
-  if (!allowedDates.has(parsed.data.deliveryDate)) {
-    return { error: "التأجيل متاح خلال التلات أيام الجاية فقط." };
+  const supabase = await createClient();
+  const { data: existingOrder, error: readError } = await supabase
+    .from("orders")
+    .select("id, dilivery_date")
+    .eq("id", parsed.data.orderId)
+    .maybeSingle();
+
+  if (readError) {
+    console.error("Unable to read order delivery date.", readError);
+    return { error: "تعذر تأجيل الطلب، يرجى المحاولة مرة أخرى." };
+  }
+  if (!existingOrder) {
+    return { error: "الطلب غير موجود." };
   }
 
-  const supabase = await createClient();
+  const currentDate = deliveryDateOf(
+    existingOrder as Record<string, unknown>,
+  );
+  if (!currentDate) {
+    return { error: "لا يمكن تأجيل طلب من غير تاريخ تسليم محدد." };
+  }
+
+  const allowedDates = new Set([
+    addDaysToDate(currentDate, 1),
+    addDaysToDate(currentDate, 2),
+    addDaysToDate(currentDate, 3),
+  ]);
+  if (!allowedDates.has(parsed.data.deliveryDate)) {
+    return {
+      error: "التأجيل متاح خلال التلات أيام اللي بعد تاريخ التسليم فقط.",
+    };
+  }
+
   const { data, error } = await supabase
     .from("orders")
     .update({ dilivery_date: parsed.data.deliveryDate })

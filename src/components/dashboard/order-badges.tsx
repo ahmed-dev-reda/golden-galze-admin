@@ -27,9 +27,7 @@ export function OrderDateGroupBadge({ group }: { group: OrderDateGroup }) {
     );
   }
   if (group === "delivered") {
-    return (
-      <Badge className="bg-emerald-700 text-white">اتسلمت</Badge>
-    );
+    return <Badge className="bg-emerald-700 text-white">اتسلمت</Badge>;
   }
   if (group === "cancelled") {
     return <Badge variant="destructive">ملغاة</Badge>;

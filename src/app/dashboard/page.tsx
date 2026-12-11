@@ -32,7 +32,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { OrderDateGroupBadge } from "@/components/dashboard/order-badges";
-import { OrderAddress } from "@/components/dashboard/order-address";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getAdminDashboardData } from "@/lib/data/orders";
 import { formatCurrency, formatOrderDate } from "@/lib/order-format";

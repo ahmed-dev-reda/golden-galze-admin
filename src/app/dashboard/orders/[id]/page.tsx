@@ -139,7 +139,10 @@ async function OrderDetails({ id }: { id: string }) {
             <div className="max-w-sm space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <WhatsAppOrderButton phone={order.customerPhone} />
-                <PostponeOrderButton orderId={order.id} />
+                <PostponeOrderButton
+                  orderId={order.id}
+                  deliveryDate={order.deliveryDate}
+                />
                 <OrderStatusControl orderId={order.id} status={order.status} />
               </div>
             </div>

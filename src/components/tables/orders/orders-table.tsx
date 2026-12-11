@@ -161,7 +161,13 @@ export default function OrdersTable({
                       <div className="flex flex-wrap items-center justify-end gap-3">
                         <WhatsAppOrderButton phone={order.customerPhone} />
                       </div>
-                      <PostponeOrderButton orderId={order.id} />
+                      {order.status !== "CANCELLED" &&
+                        order.status !== "DELIVERED" && (
+                          <PostponeOrderButton
+                            orderId={order.id}
+                            deliveryDate={order.deliveryDate}
+                          />
+                        )}
                     </div>
                   </TableCell>
                 </TableRow>
