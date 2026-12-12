@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { buildCategoryOptions } from "@/lib/product-categories";
 import {
@@ -33,6 +34,7 @@ import { ProductCategoryField } from "./product-category-field";
 
 const initialValues: ProductFormValues = {
   name: "",
+  description: "",
   price: "",
   discountPrice: "",
   todayStock: "",
@@ -93,6 +95,7 @@ export default function AddProductDialog({
   async function onSubmit(values: ProductFormValues) {
     const formData = new FormData();
     formData.set("name", values.name);
+    formData.set("description", values.description);
     formData.set("price", values.price);
     formData.set("discount_price", values.discountPrice);
     formData.set("today_stock", values.todayStock);
@@ -112,6 +115,7 @@ export default function AddProductDialog({
       onCreated(result.product);
       setSuccess(true);
       toast("تمت إضافة المنتج بنجاح.");
+      if (result.warning) toast(result.warning, "error");
     } catch {
       toast("حدث خطأ أثناء إضافة المنتج", "error");
     }
@@ -186,6 +190,19 @@ export default function AddProductDialog({
                 {...register("name")}
               />
               <FieldError message={errors.name?.message} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="product-description">الوصف</Label>
+              <Textarea
+                id="product-description"
+                rows={3}
+                maxLength={2000}
+                placeholder="وصف قصير للمنتج يظهر في كارت المنتج..."
+                aria-invalid={Boolean(errors.description)}
+                {...register("description")}
+              />
+              <FieldError message={errors.description?.message} />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

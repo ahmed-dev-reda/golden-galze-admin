@@ -56,6 +56,10 @@ const baseProductFields = {
     .trim()
     .min(1, "من فضلك أدخل اسم المنتج.")
     .max(100, "اسم المنتج يجب ألا يزيد عن 100 حرف."),
+  description: z
+    .string()
+    .trim()
+    .max(2000, "وصف المنتج يجب ألا يزيد عن 2000 حرف."),
   price: priceSchema,
   discountPrice: discountPriceSchema,
   todayStock: z
@@ -119,6 +123,7 @@ export type EditProductFormValues = z.infer<typeof editProductFormSchema>;
 
 const productFormDataBaseSchema = z.object({
   name: baseProductFields.name,
+  description: baseProductFields.description,
   price: baseProductFields.price,
   discount_price: baseProductFields.discountPrice,
   today_stock: baseProductFields.todayStock,

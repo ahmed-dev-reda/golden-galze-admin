@@ -31,7 +31,6 @@ const MAX_STORED_AREA_NAME = 100;
 export function DeliveryCard() {
   const {
     control,
-    register,
     getValues,
     formState: { errors, isSubmitting },
   } = useFormContext<StoreSettingsFormValues>();
@@ -65,9 +64,7 @@ export function DeliveryCard() {
       return;
     }
     if (existing.length >= MAX_GOVERNORATES) {
-      setGovernorateError(
-        `لا يمكن إضافة أكثر من ${MAX_GOVERNORATES} محافظة.`,
-      );
+      setGovernorateError(`لا يمكن إضافة أكثر من ${MAX_GOVERNORATES} محافظة.`);
       return;
     }
 
@@ -88,22 +85,6 @@ export function DeliveryCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
-        <label className="flex items-start gap-3 rounded-md border border-dashed p-3 text-sm">
-          <input
-            className="mt-0.5 size-4 accent-primary"
-            type="checkbox"
-            disabled={isSubmitting}
-            {...register("deliveryFeeWaived")}
-          />
-          <span className="space-y-1">
-            <span className="block font-medium">
-              إلغاء رسوم التوصيل حاليًا (توصيل مجاني)
-            </span>
-          </span>
-        </label>
-
-        <FreeDeliveryThresholdField />
-
         <div className="space-y-3">
           <div>
             <h3 className="text-sm font-medium">المحافظات ومناطق التوصيل</h3>
@@ -155,33 +136,6 @@ export function DeliveryCard() {
         </div>
       </CardContent>
     </Card>
-  );
-}
-
-function FreeDeliveryThresholdField() {
-  const {
-    register,
-    formState: { errors, isSubmitting },
-  } = useFormContext<StoreSettingsFormValues>();
-
-  return (
-    <div className="space-y-2">
-      <Label htmlFor="free-delivery-threshold">
-        توصيل مجاني لو المشتريات عدّت (جنيه)
-      </Label>
-      <Input
-        id="free-delivery-threshold"
-        type="number"
-        min="0"
-        step="0.01"
-        inputMode="decimal"
-        placeholder="مثال: 300"
-        disabled={isSubmitting}
-        aria-invalid={Boolean(errors.freeDeliveryThreshold)}
-        {...register("freeDeliveryThreshold")}
-      />
-      <FieldError message={errors.freeDeliveryThreshold?.message} />
-    </div>
   );
 }
 

@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import ProductTableActions from "./product-table-actions";
+import { DeleteCategoryButton } from "./delete-category-button";
 import { TodayStockEditor } from "./today-stock-editor";
 import { BulkTodayStockForm } from "./bulk-today-stock-form";
 import AddProductDialog from "@/components/forms/add-product-dialog";
@@ -129,7 +130,14 @@ export default function ProductsTableClient({
                         <div className="size-12 rounded-lg bg-muted" />
                       )}
 
-                      <p className="font-medium">{donut.name}</p>
+                      <div className="space-y-1">
+                        <p className="font-medium">{donut.name}</p>
+                        {donut.description?.trim() && (
+                          <p className="line-clamp-2 max-w-[240px] text-xs leading-5 text-muted-foreground">
+                            {donut.description}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   </TableCell>
 
@@ -156,13 +164,18 @@ export default function ProductsTableClient({
                   </TableCell>
 
                   <TableCell>
-                    {donut.category?.trim() ? (
-                      donut.category
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        بدون صنف
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1">
+                      {donut.category?.trim() ? (
+                        <>
+                          <span>{donut.category}</span>
+                          <DeleteCategoryButton category={donut.category} />
+                        </>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          بدون صنف
+                        </span>
+                      )}
+                    </div>
                   </TableCell>
 
                   <TableCell>

@@ -17,13 +17,19 @@ import { stockQuantitySchema } from "@/lib/validations/stock";
 import { firstZodError } from "@/lib/validations/utils";
 
 type ProductActionResult = { error?: string };
-type CreateProductActionResult = { error: string } | { product: Donut };
-type UpdateProductActionResult = { error: string } | { product: Donut };
+type CreateProductActionResult =
+  | { error: string }
+  | { product: Donut; warning?: string };
+type UpdateProductActionResult =
+  | { error: string }
+  | { product: Donut; warning?: string };
 
 const invalidProductMessage = "يرجى التحقق من بيانات المنتج.";
 const saveProductErrorMessage = "تعذر حفظ المنتج، يرجى المحاولة مرة أخرى.";
 const missingDiscountPriceMessage =
   "سعر الخصم محتاج تحديث قاعدة البيانات أول مرة. شغّل كود SQL المرفق (إضافة عمود discount_price) ثم حاول الحفظ تاني.";
+const missingDescriptionMessage =
+  "اتحفظ المنتج بدون الوصف لأن عمود description لسه مش موجود في قاعدة البيانات. شغّل ملف SQL المرفق (إضافة عمود description) ثم احفظ الوصف تاني.";
 
 function getString(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -41,20 +47,42 @@ function isMissingDiscountPriceColumn(error: {
   return /discount_price/i.test(text);
 }
 
+function isMissingDescriptionColumn(error: {
+  message?: string;
+  details?: string;
+  hint?: string;
+}) {
+  const text = [error.message, error.details, error.hint]
+    .filter(Boolean)
+    .join(" ");
+  return /description/i.test(text) && /column|does not exist|schema cache/i.test(text);
+}
+
 type ProductInput = NonNullable<ReturnType<typeof readProductInput>>;
 
+type ProductRowOptions = {
+  includeDiscountPrice?: boolean;
+  includeDescription?: boolean;
+};
+
 /**
- * Builds the database row for a product. `discount_price` is omitted only when
+ * Builds the database row for a product. Optional columns are omitted only when
  * retrying after a missing-column error, so the other fields can still save
- * until the migration runs.
+ * until the matching migration runs.
  */
 function productRow(
   product: ProductInput,
   imageUrl: string | null,
-  includeDiscountPrice = true,
+  {
+    includeDiscountPrice = true,
+    includeDescription = true,
+  }: ProductRowOptions = {},
 ) {
   return {
     name: product.name,
+    ...(includeDescription
+      ? { description: product.description.trim() || null }
+      : {}),
     price: product.price,
     ...(includeDiscountPrice
       ? { discount_price: product.discount_price }
@@ -73,6 +101,7 @@ function productRow(
 function readProductInput(formData: FormData) {
   const parsed = productFormDataSchema.safeParse({
     name: getString(formData, "name").trim(),
+    description: getString(formData, "description").trim(),
     price: getString(formData, "price").trim(),
     discount_price: getString(formData, "discount_price").trim(),
     today_stock: getString(formData, "today_stock").trim(),
@@ -84,6 +113,7 @@ function readProductInput(formData: FormData) {
 
   return {
     name: parsed.data.name,
+    description: parsed.data.description,
     price: Number(parsed.data.price),
     discount_price:
       parsed.data.discount_price === ""
@@ -121,15 +151,30 @@ export async function createProduct(
   const supabase = await createClient();
   let imageUrl: string | null = null;
   let createdProduct: Donut;
+  let warning: string | undefined;
+  const rowOptions: ProductRowOptions = {};
 
   try {
     if (image) imageUrl = await uploadDonutImage(image, supabase);
 
     let result = await supabase
       .from("donuts")
-      .insert(productRow(product, imageUrl))
+      .insert(productRow(product, imageUrl, rowOptions))
       .select("*")
       .single();
+
+    // Until the description migration runs, save the rest of the product and
+    // warn the admin instead of failing the whole form.
+    if (result.error && isMissingDescriptionColumn(result.error)) {
+      console.error("Description column is missing.", result.error);
+      rowOptions.includeDescription = false;
+      warning = missingDescriptionMessage;
+      result = await supabase
+        .from("donuts")
+        .insert(productRow(product, imageUrl, rowOptions))
+        .select("*")
+        .single();
+    }
 
     // Until the discount_price migration runs, keep saving the rest of the
     // product instead of failing the whole form.
@@ -138,9 +183,10 @@ export async function createProduct(
         console.error("Discount price column is missing.", result.error);
         return { error: missingDiscountPriceMessage };
       }
+      rowOptions.includeDiscountPrice = false;
       result = await supabase
         .from("donuts")
-        .insert(productRow(product, imageUrl, false))
+        .insert(productRow(product, imageUrl, rowOptions))
         .select("*")
         .single();
     }
@@ -161,7 +207,7 @@ export async function createProduct(
 
   updateTag("products");
   revalidatePath("/dashboard/products");
-  return { product: createdProduct };
+  return warning ? { product: createdProduct, warning } : { product: createdProduct };
 }
 
 export async function updateProduct(
@@ -172,6 +218,7 @@ export async function updateProduct(
   const parsed = updateProductFormDataSchema.safeParse({
     id: getString(formData, "id"),
     name: getString(formData, "name").trim(),
+    description: getString(formData, "description").trim(),
     price: getString(formData, "price").trim(),
     discount_price: getString(formData, "discount_price").trim(),
     today_stock: getString(formData, "today_stock").trim(),
@@ -187,6 +234,7 @@ export async function updateProduct(
 
   const product = {
     name: parsed.data.name,
+    description: parsed.data.description,
     price: Number(parsed.data.price),
     discount_price:
       parsed.data.discount_price === ""
@@ -202,6 +250,8 @@ export async function updateProduct(
 
   const supabase = await createClient();
   let updatedProduct: Donut;
+  let warning: string | undefined;
+  const rowOptions: ProductRowOptions = {};
 
   try {
     const { data: existingProduct, error: lookupError } = await supabase
@@ -225,10 +275,24 @@ export async function updateProduct(
 
     let result = await supabase
       .from("donuts")
-      .update(productRow(product, imageUrl))
+      .update(productRow(product, imageUrl, rowOptions))
       .eq("id", parsed.data.id)
       .select("*")
       .maybeSingle();
+
+    // Until the description migration runs, save the rest of the product and
+    // warn the admin instead of failing the whole form.
+    if (result.error && isMissingDescriptionColumn(result.error)) {
+      console.error("Description column is missing.", result.error);
+      rowOptions.includeDescription = false;
+      warning = missingDescriptionMessage;
+      result = await supabase
+        .from("donuts")
+        .update(productRow(product, imageUrl, rowOptions))
+        .eq("id", parsed.data.id)
+        .select("*")
+        .maybeSingle();
+    }
 
     // A product without a discount can still be saved before the migration;
     // only accepting a discount requires the new column.
@@ -237,9 +301,10 @@ export async function updateProduct(
         console.error("Discount price column is missing.", result.error);
         return { error: missingDiscountPriceMessage };
       }
+      rowOptions.includeDiscountPrice = false;
       result = await supabase
         .from("donuts")
-        .update(productRow(product, imageUrl, false))
+        .update(productRow(product, imageUrl, rowOptions))
         .eq("id", parsed.data.id)
         .select("*")
         .maybeSingle();
@@ -260,7 +325,7 @@ export async function updateProduct(
 
   updateTag("products");
   revalidatePath("/dashboard/products");
-  return { product: updatedProduct };
+  return warning ? { product: updatedProduct, warning } : { product: updatedProduct };
 }
 
 function revalidateStockViews() {

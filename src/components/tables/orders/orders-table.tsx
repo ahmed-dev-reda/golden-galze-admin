@@ -24,6 +24,7 @@ import {
   formatOrderDate,
   type AdminOrderRow,
 } from "@/lib/order-format";
+import { cairoBusinessDate } from "@/lib/business-date";
 
 type Props = {
   title: string;
@@ -46,6 +47,7 @@ export default function OrdersTable({
   prevHref,
   nextHref,
 }: Props) {
+  const today = cairoBusinessDate();
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -166,8 +168,8 @@ export default function OrdersTable({
                       <div className="flex flex-wrap items-center justify-end gap-3">
                         <WhatsAppOrderButton phone={order.customerPhone} />
                       </div>
-                      {order.status !== "CANCELLED" &&
-                        order.status !== "DELIVERED" && (
+                      {order.status !== "DELIVERED" &&
+                        order.deliveryDate === today && (
                           <PostponeOrderButton
                             orderId={order.id}
                             deliveryDate={order.deliveryDate}

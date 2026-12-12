@@ -62,6 +62,8 @@ export type AdminOrderRow = {
   payment_status: string;
   notes: string;
   subtotal: number;
+  discount_code: string | null;
+  discount_amount: number;
 
   // Application fields
   orderNumber: string;
@@ -79,6 +81,8 @@ export type AdminOrderRow = {
   hasProof: boolean;
   paymentImageUrl: string | null;
   deliveryFee: number;
+  discountCode: string | null;
+  discountAmount: number;
   items: AdminOrderItem[];
 };
 
@@ -349,6 +353,13 @@ export function customerLocationUrlOf(
 
 export function notesOf(row: Record<string, unknown>): string {
   return firstString(row, ["notes"], "—");
+}
+
+/** Uppercase discount code stored on an order, or null when none was used. */
+export function discountCodeOf(row: Record<string, unknown>): string | null {
+  const value = row.discount_code;
+  if (typeof value !== "string" || !value.trim()) return null;
+  return value.trim().toUpperCase();
 }
 
 export function numericValue(value: unknown): number | null {

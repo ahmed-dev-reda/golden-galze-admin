@@ -26,6 +26,7 @@ import { OrderAddress } from "@/components/dashboard/order-address";
 import { PostponeOrderButton } from "@/components/dashboard/postpone-order-button";
 import { WhatsAppOrderButton } from "@/components/dashboard/whatsapp-order-button";
 import { Detail } from "@/components/dashboard/detail";
+import { cairoBusinessDate } from "@/lib/business-date";
 
 const orderIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,6 +80,8 @@ async function OrderDetails({ id }: { id: string }) {
       missing: true,
     });
   }
+
+  const today = cairoBusinessDate();
 
   const normalizedStatus = order.status.trim().toUpperCase();
   const canEditItems =
@@ -167,10 +170,14 @@ async function OrderDetails({ id }: { id: string }) {
             <div className="max-w-sm space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <WhatsAppOrderButton phone={order.customerPhone} />
-                <PostponeOrderButton
-                  orderId={order.id}
-                  deliveryDate={order.deliveryDate}
-                />
+
+                {order.status !== "DELIVERED" ||
+                  (order.deliveryDate === today && (
+                    <PostponeOrderButton
+                      orderId={order.id}
+                      deliveryDate={order.deliveryDate}
+                    />
+                  ))}
                 <OrderStatusControl orderId={order.id} status={order.status} />
               </div>
             </div>
