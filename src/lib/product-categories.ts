@@ -1,12 +1,8 @@
 /**
- * Categories the admin can pick from. The list is only a set of suggestions:
- * products may use any category name, including ones added from the forms.
- */
-export const PRODUCT_CATEGORY_SUGGESTIONS = ["دونات محشي", "ميني دونات"] as const;
-
-/**
- * Builds the category options for a form from the suggestions plus every
- * category already used by a product, without duplicates or empty values.
+ * Product categories are free text on every product (`donuts.category`), so the
+ * products themselves are the single source of truth. The options are built
+ * only from categories that are actually used; deleting a category from all its
+ * products therefore removes it from every form as well.
  */
 export function buildCategoryOptions(
   existing: Iterable<string | null | undefined>,
@@ -14,7 +10,7 @@ export function buildCategoryOptions(
   const seen = new Set<string>();
   const options: string[] = [];
 
-  for (const value of [...PRODUCT_CATEGORY_SUGGESTIONS, ...existing]) {
+  for (const value of existing) {
     const category = typeof value === "string" ? value.trim() : "";
     if (!category || seen.has(category)) continue;
     seen.add(category);

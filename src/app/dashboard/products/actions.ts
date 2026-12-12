@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { uploadDonutImage } from "@/lib/supabase/upload-image";
 import type { Donut } from "@/components/tables/products/products-table";
 import {
+  productCategorySchema,
   productFormDataSchema,
   productIdSchema,
   productImageSchema,
@@ -373,4 +374,53 @@ export async function deleteDonut(
   updateTag("products");
   revalidatePath("/dashboard/products");
   return {};
+}
+
+export type DeleteProductCategoryResult = {
+  error?: string;
+  success?: true;
+  /** How many products lost the category. */
+  deleted?: number;
+};
+
+/**
+ * Categories live as free text on `donuts.category`, so deleting one means
+ * clearing it from every product that uses it. The products stay in place; the
+ * category disappears from the dashboard options once no product uses it.
+ */
+export async function deleteProductCategory(
+  category: string,
+): Promise<DeleteProductCategoryResult> {
+  await requireAdmin();
+
+  const parsed = productCategorySchema.safeParse(category);
+  if (!parsed.success) {
+    return { error: firstZodError(parsed.error) };
+  }
+
+  const supabase = await createClient();
+
+  try {
+    const { data, error } = await supabase
+      .from("donuts")
+      .update({ category: "" })
+      .eq("category", parsed.data)
+      .select("id");
+
+    if (error) {
+      console.error("Unable to delete a product category.", error);
+      return { error: "تعذر حذف الصنف، يرجى المحاولة مرة أخرى." };
+    }
+    if (!data || data.length === 0) {
+      return { error: "الصنف غير موجود أو تم حذفه بالفعل." };
+    }
+
+    updateTag("products");
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/products");
+    return { success: true, deleted: data.length };
+  } catch (error) {
+    console.error("Unable to delete a product category.", error);
+    return { error: "تعذر حذف الصنف، يرجى المحاولة مرة أخرى." };
+  }
 }

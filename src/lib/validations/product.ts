@@ -8,6 +8,13 @@ export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export const MAX_TODAY_STOCK = 100000;
 
+/** Product categories are free text, shared by the forms and the delete action. */
+export const productCategorySchema = z
+  .string()
+  .trim()
+  .min(1, "من فضلك أدخل أو اختر الصنف.")
+  .max(60, "اسم الصنف يجب ألا يزيد عن 60 حرفًا.");
+
 const imageSchema = z
   .instanceof(File)
   .nullable()
@@ -62,11 +69,7 @@ const baseProductFields = {
     ),
   // Product categories are free text so the admin can add a new one at any
   // time; the form offers the known categories as suggestions.
-  category: z
-    .string()
-    .trim()
-    .min(1, "من فضلك أدخل أو اختر الصنف.")
-    .max(60, "اسم الصنف يجب ألا يزيد عن 60 حرفًا."),
+  category: productCategorySchema,
   isAvailable: z.boolean(),
 };
 

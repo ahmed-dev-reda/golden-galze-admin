@@ -155,7 +155,15 @@ export default function ProductsTableClient({
                     </Badge>
                   </TableCell>
 
-                  <TableCell>{donut.category}</TableCell>
+                  <TableCell>
+                    {donut.category?.trim() ? (
+                      donut.category
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        بدون صنف
+                      </span>
+                    )}
+                  </TableCell>
 
                   <TableCell>
                     <TodayStockEditor
