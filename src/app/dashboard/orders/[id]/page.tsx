@@ -203,4 +203,5 @@ async function OrderDetails({ id }: { id: string }) {
       </section>
     </main>
   );
+  
 }
