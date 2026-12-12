@@ -1,17 +1,29 @@
 ﻿"use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+import { after } from "next/server";
 
 import { requireAdmin } from "@/lib/auth/admin";
 import { addDaysToDate, cairoBusinessDate } from "@/lib/business-date";
 import {
+  addressOf,
+  alternatePhoneOf,
   amountOf,
+  customerIdOf,
+  customerLocationUrlOf,
+  customerNameOf,
+  customerPhoneOf,
   deliveryDateOf,
   isCancelledStatus,
+  notesOf,
   numericValue,
+  orderNumberOf,
+  parseAddressParts,
+  paymentMethodOf,
   statusOf,
 } from "@/lib/order-format";
 import { createClient } from "@/lib/supabase/server";
+import { sendTelegramOrderNotification } from "@/lib/telegram";
 import {
   orderStatusRequestSchema,
   postponeOrderSchema,
@@ -172,6 +184,32 @@ function effectiveProductPrice(product: RawRow): number {
 
 function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+/**
+ * The stored customer address keeps the region and the detailed address in one
+ * text column. Telegram shows them as separate fields like the storefront does.
+ */
+function splitTelegramAddress(address: string): {
+  city: string;
+  address: string;
+} {
+  const parts = parseAddressParts(address);
+  const region = parts.find(
+    (part) => part.label === "المنطقة" || part.label === "المحافظة",
+  );
+  const city = region?.value ?? parts[0]?.value ?? "";
+  const detail = parts
+    .filter((part) => part !== region)
+    .map((part) => (part.label ? `${part.label}: ${part.value}` : part.value))
+    .join(" — ");
+  return { city, address: detail };
+}
+
+/** `"<value>"` or `undefined` so the notification drops empty placeholders. */
+function optionalText(value: string | null | undefined): string | undefined {
+  const text = value?.trim();
+  return !text || text === "—" ? undefined : text;
 }
 
 async function revertStockChanges(
@@ -509,6 +547,58 @@ export async function updateOrderItems(
   }
   if (stockWarning) {
     await revertStockChanges(supabase, appliedStockChanges);
+  }
+
+  // 7) Tell the admin chat that the order changed. The payload is built here so
+  // the scheduled task does not touch request-scoped Supabase cookies, and any
+  // failure is logged without changing the saved result.
+  try {
+    const customerId = customerIdOf(order);
+    let customer: RawRow = {};
+    if (customerId) {
+      const { data: customerRow, error: customerError } = await supabase
+        .from("customers")
+        .select("*")
+        .eq("id", customerId)
+        .maybeSingle();
+      if (customerError) {
+        console.error("Unable to read the customer for Telegram.", customerError);
+      }
+      customer = (customerRow as RawRow | null) ?? {};
+    }
+
+    const telegramAddress = splitTelegramAddress(addressOf(customer));
+    const notification = {
+      title: "تم تعديل الطلب",
+      orderNumber: orderNumberOf(order) || values.orderId,
+      customerName: customerNameOf(customer),
+      phone: customerPhoneOf(customer),
+      alternatePhone: optionalText(alternatePhoneOf(customer)),
+      city: telegramAddress.city,
+      address: telegramAddress.address,
+      items: values.items.map((item) => {
+        const product = products.get(item.productId);
+        return {
+          name:
+            product && typeof product.name === "string"
+              ? product.name
+              : "منتج محذوف",
+          quantity: item.quantity,
+        };
+      }),
+      subtotal,
+      deliveryFee,
+      total,
+      paymentMethod: paymentMethodOf(order),
+      deliveryDate: deliveryDateOf(order) ?? "",
+      orderMode: sameDay ? ("today" as const) : ("preorder" as const),
+      locationUrl: customerLocationUrlOf(order),
+      notes: optionalText(notesOf(order)),
+    };
+
+    after(() => sendTelegramOrderNotification(notification));
+  } catch (error) {
+    console.error("Unable to prepare the edited order for Telegram.", error);
   }
 
   updateTag("orders");
