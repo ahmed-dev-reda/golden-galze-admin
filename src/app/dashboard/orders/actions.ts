@@ -14,6 +14,7 @@ import {
   customerNameOf,
   customerPhoneOf,
   deliveryDateOf,
+  discountCodeOf,
   isCancelledStatus,
   notesOf,
   numericValue,
@@ -510,7 +511,11 @@ export async function updateOrderItems(
     ),
   );
   const deliveryFee = amountOf(order, "dilivery_fee");
-  const total = roundMoney(subtotal + deliveryFee);
+  const discountAmount = amountOf(order, "discount_amount");
+  const discountCode = discountCodeOf(order);
+  const total = roundMoney(
+    Math.max(0, subtotal + deliveryFee - discountAmount),
+  );
 
   const { data: updatedOrder, error: totalsError } = await supabase
     .from("orders")
@@ -589,6 +594,10 @@ export async function updateOrderItems(
       subtotal,
       deliveryFee,
       total,
+      discountCode,
+      discountAmount,
+      freeShipping:
+        discountCode !== null && discountAmount === 0 && deliveryFee === 0,
       paymentMethod: paymentMethodOf(order),
       deliveryDate: deliveryDateOf(order) ?? "",
       orderMode: sameDay ? ("today" as const) : ("preorder" as const),

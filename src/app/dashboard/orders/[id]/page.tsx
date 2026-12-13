@@ -156,6 +156,16 @@ async function OrderDetails({ id }: { id: string }) {
             label="رسوم التوصيل "
             value={formatCurrency(order.deliveryFee)}
           />
+          {order.discountCode && (
+            <Detail
+              label={`كود الخصم (${order.discountCode})`}
+              value={
+                order.discountAmount > 0
+                  ? `- ${formatCurrency(order.discountAmount)}`
+                  : "توصيل مجاني"
+              }
+            />
+          )}
           <Detail label="إجمالي الطلب" value={formatCurrency(order.total)} />
 
           <Detail label="ملاحظات" value={order.notes} />
@@ -196,6 +206,7 @@ async function OrderDetails({ id }: { id: string }) {
           }))}
           products={productOptions}
           deliveryFee={order.deliveryFee}
+          discountAmount={order.discountAmount}
           canEdit={canEditItems}
           lockReason={itemLockReason}
           stockWillChange={canEditItems && order.dateGroup === "today"}

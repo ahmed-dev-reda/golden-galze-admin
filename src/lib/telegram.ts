@@ -21,6 +21,9 @@ export type TelegramOrderNotification = {
   subtotal: number;
   deliveryFee: number;
   total: number;
+  discountCode?: string | null;
+  discountAmount?: number;
+  freeShipping?: boolean;
   paymentMethod: string;
   deliveryDate: string;
   /** Same-day stock order or a future preorder. */
@@ -116,6 +119,19 @@ export function buildTelegramOrderMessage(
     "",
     `💰 المجموع الفرعي: ${order.subtotal}`,
     `🛵 رسوم التوصيل: ${order.deliveryFee}`,
+  );
+
+  if (order.freeShipping) {
+    lines.push(
+      `🎁 توصيل مجاني${order.discountCode ? ` (${escapeHtml(inline(order.discountCode))})` : ""}`,
+    );
+  } else if ((order.discountAmount ?? 0) > 0) {
+    lines.push(
+      `🎁 خصم${order.discountCode ? ` (${escapeHtml(inline(order.discountCode))})` : ""}: -${order.discountAmount}`,
+    );
+  }
+
+  lines.push(
     `✅ الإجمالي: <b>${order.total}</b>`,
     `💳 طريقة الدفع: ${escapeHtml(paymentLabel(order.paymentMethod))}`,
     `📅 موعد التوصيل: ${escapeHtml(deliveryDateLabel(order.deliveryDate))}`,

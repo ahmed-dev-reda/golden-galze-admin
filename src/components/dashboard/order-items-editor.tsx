@@ -63,6 +63,7 @@ export function OrderItemsEditor({
   items,
   products,
   deliveryFee,
+  discountAmount = 0,
   canEdit,
   lockReason,
   stockWillChange,
@@ -71,6 +72,7 @@ export function OrderItemsEditor({
   items: OrderItemEditorItem[];
   products: OrderItemEditorProduct[];
   deliveryFee: number;
+  discountAmount?: number;
   canEdit: boolean;
   lockReason?: string;
   stockWillChange: boolean;
@@ -400,10 +402,23 @@ export function OrderItemsEditor({
                 {formatCurrency(deliveryFee)}
               </span>
             </div>
+            {discountAmount > 0 && (
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-muted-foreground">الخصم</span>
+                <span className="font-semibold tabular-nums text-emerald-700">
+                  - {formatCurrency(discountAmount)}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-4 border-t pt-2">
               <span className="font-semibold">إجمالي الطلب</span>
               <span className="font-bold tabular-nums">
-                {formatCurrency(editingSubtotal + deliveryFee)}
+                {formatCurrency(
+                  Math.max(
+                    0,
+                    editingSubtotal + deliveryFee - discountAmount,
+                  ),
+                )}
               </span>
             </div>
           </div>
@@ -473,10 +488,23 @@ export function OrderItemsEditor({
                 {formatCurrency(deliveryFee)}
               </span>
             </div>
+            {discountAmount > 0 && (
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-muted-foreground">الخصم</span>
+                <span className="font-semibold tabular-nums text-emerald-700">
+                  - {formatCurrency(discountAmount)}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-4 border-t pt-2">
               <span className="font-semibold">إجمالي الطلب</span>
               <span className="font-bold tabular-nums">
-                {formatCurrency(readOnlySubtotal + deliveryFee)}
+                {formatCurrency(
+                  Math.max(
+                    0,
+                    readOnlySubtotal + deliveryFee - discountAmount,
+                  ),
+                )}
               </span>
             </div>
           </div>
