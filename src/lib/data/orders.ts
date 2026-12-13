@@ -256,7 +256,6 @@ async function decorate(
 function applyCommonFilters(
   rows: RawRow[],
   query: OrdersQuery,
-  customers: Map<string, RawRow>,
   businessDate: string,
   tomorrowDate: string,
   thirdDate: string,
@@ -277,12 +276,10 @@ function applyCommonFilters(
     if (method && paymentMethodOf(row) !== method) return false;
     if (!q) return true;
 
-    const customer = customers.get(customerIdOf(row)) ?? {};
+    // The orders search is by the order id (and its readable order number).
     return [
       typeof row.id === "string" ? row.id : "",
-      customerNameOf(customer),
-      customerPhoneOf(customer),
-      notesOf(row),
+      orderNumberOf(row),
     ]
       .join(" ")
       .toLowerCase()
@@ -324,7 +321,6 @@ export async function getOrdersTableData(
   const filtered = applyCommonFilters(
     all,
     query,
-    customers,
     businessDate,
     tomorrowDate,
     thirdDate,

@@ -24,17 +24,33 @@ export type Customer = {
 };
 export default async function ClientsTable({
   blockedOnly = false,
+  query = "",
 }: {
   blockedOnly?: boolean;
+  query?: string;
 }) {
   await connection();
   const [customers, orders] = await Promise.all([
     getAdminCustomers(),
     getAdminOrders(),
   ]);
-  const displayedCustomers = blockedOnly
-    ? customers.filter((customer) => customer.is_blocked)
-    : customers.filter((customer) => !customer.is_blocked);
+  const normalizedQuery = query.trim().toLowerCase();
+  const phoneQuery = normalizedQuery.replace(/[\s-]/g, "");
+  const displayedCustomers = customers
+    .filter((customer) =>
+      blockedOnly ? customer.is_blocked : !customer.is_blocked,
+    )
+    .filter((customer) => {
+      if (!normalizedQuery) return true;
+
+      const name = (customer.name ?? "").toLowerCase();
+      if (name.includes(normalizedQuery)) return true;
+
+      return [customer.phone, customer.alternate_phone].some((value) => {
+        if (typeof value !== "string" || !value) return false;
+        return value.replace(/[\s-]/g, "").toLowerCase().includes(phoneQuery);
+      });
+    });
 
   return (
     <div className="rounded-xl border">
@@ -53,9 +69,11 @@ export default async function ClientsTable({
           {displayedCustomers.length === 0 ? (
             <TableRow>
               <TableCell colSpan={5} className="py-8 text-center">
-                {blockedOnly
-                  ? "لا يوجد عملاء محظورون."
-                  : "لا يوجد عملاء لعرضهم."}
+                {normalizedQuery
+                  ? "مفيش عملاء مطابقين للبحث."
+                  : blockedOnly
+                    ? "لا يوجد عملاء محظورون."
+                    : "لا يوجد عملاء لعرضهم."}
               </TableCell>
             </TableRow>
           ) : (

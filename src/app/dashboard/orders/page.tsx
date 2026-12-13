@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 
 import OrdersTable from "@/components/tables/orders/orders-table";
+import { TableSearch } from "@/components/dashboard/table-search";
 import {
   getOrdersTableData,
   type OrderFilter,
@@ -62,7 +63,7 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
   await connection();
 
   const query: OrdersQuery = {
-    q: params.q ?? "",
+    q: typeof params.q === "string" ? params.q : "",
     filter: parseFilter(params.filter),
     status: params.status ?? "",
     paymentMethod: params.paymentMethod ?? "",
@@ -93,8 +94,23 @@ async function AdminOrdersPage({ params }: { params: SearchParams }) {
 
   return (
     <main className="space-y-5" dir="rtl">
-      <div>
-        <h1 className="text-2xl font-bold">الطلبات</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">الطلبات</h1>
+          <p className="mt-1 text-xs text-muted-foreground">
+            ابحث بالـ ID أو رقم الطلب.
+          </p>
+        </div>
+        <Suspense
+          fallback={
+            <div className="h-9 w-full animate-pulse rounded-md bg-muted sm:max-w-md" />
+          }
+        >
+          <TableSearch
+            placeholder="ابحث برقم الطلب / ID"
+            className="w-full sm:max-w-md"
+          />
+        </Suspense>
       </div>
 
       <OrdersTable
