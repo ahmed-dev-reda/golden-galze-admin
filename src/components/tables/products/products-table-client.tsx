@@ -50,7 +50,7 @@ export default function ProductsTableClient({
   );
   const donuts = initialized ? items : initialDonuts;
   const editingDonut = editingId
-    ? donuts.find((donut) => donut.id === editingId) ?? null
+    ? (donuts.find((donut) => donut.id === editingId) ?? null)
     : null;
   const categories = Array.from(
     new Set(
@@ -98,10 +98,10 @@ export default function ProductsTableClient({
         businessDate={businessDate}
       />
       <div className="rounded-xl border overflow-x-auto">
-        <Table className="min-w-md">
+        <Table className="min-w-lg">
           <TableHeader>
             <TableRow>
-              <TableHead className="text-right " colSpan={3}>
+              <TableHead className="text-right " colSpan={6}>
                 المنتج
               </TableHead>
               <TableHead className="text-right">السعر</TableHead>
@@ -116,10 +116,10 @@ export default function ProductsTableClient({
             {donuts.length > 0 ? (
               donuts.map((donut) => (
                 <TableRow key={donut.id}>
-                  <TableCell colSpan={3}>
+                  <TableCell colSpan={6}>
                     <div className="flex items-center gap-3">
                       {donut.image_url ? (
-                        <Image
+                        <img
                           src={donut.image_url}
                           alt={donut.name}
                           width={48}
