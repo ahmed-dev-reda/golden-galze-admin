@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
         hostname: "bhbpmqsnsftrawmdzawq.supabase.co",
         pathname: "/storage/v1/object/public/donuts/**",
       },
+      {
+        protocol: "https",
+        hostname: "osbgxzrvzuvfqwukhmed.supabase.co",
+        pathname: "/storage/v1/object/public/donuts/**",
+      },
     ],
   },
   allowedDevOrigins: ["*.trycloudflare.com", "192.168.1.2"],
